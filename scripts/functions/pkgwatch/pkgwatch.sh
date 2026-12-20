@@ -324,6 +324,10 @@ pw_ask_on() { [ -e "$PW_STATE/ask" ]; }
 # watch.txt doesn't cover yet, added to PW_NEW for the "new" notification.
 pw_ask_check() {
   pw_ask_on || return 0
+  # The installer is running (pw_pause): it asks about watching itself.
+  local pid
+  pid=$(cat "$PW_STATE/paused" 2>/dev/null)
+  [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && return 0
   local known="$PW_STATE/known" cur name backend value _ real
   local -a fresh=()
   local -A watched=()
@@ -364,6 +368,39 @@ pw_watch_add() {
     echo "$canon" >>"$PW_LIST"
     echo ":: Watching $canon"
   done
+}
+
+
+# pw_watch_remove <canonical name>... — drops its line from watch.txt.
+pw_watch_remove() {
+  local n tmp
+  pw_list_init || return 1
+  tmp=$(mktemp)
+  for n in "$@"; do
+    awk -v n="$n" '{ l = $0; sub(/#.*/, "", l); split(l, f, " ") } f[1] != n' "$PW_LIST" >"$tmp" &&
+      ! cmp -s "$tmp" "$PW_LIST" && cat "$tmp" >"$PW_LIST" && echo ":: Not watching $n anymore"
+  done
+  rm -f "$tmp"
+}
+
+# pw_pause <pid> / pw_resume — around the installer's installs: no "new
+# packages" question while <pid> runs, and what it installed is not asked about
+# later (the snapshot is taken again).
+pw_pause() {
+  pw_ask_on || return 0
+  echo "$1" >"$PW_STATE/paused"
+}
+
+pw_resume() {
+  [ -e "$PW_STATE/paused" ] || return 0
+  pw_ask_on && _pw_explicit >"$PW_STATE/known"
+  rm -f "$PW_STATE/paused"
+}
+
+# Canonical names in watch.txt, one per line (the installer's picker).
+pw_watched() {
+  [ -r "$PW_LIST" ] || return 0
+  awk '{ sub(/#.*/, "") } NF { print $1 }' "$PW_LIST"
 }
 
 

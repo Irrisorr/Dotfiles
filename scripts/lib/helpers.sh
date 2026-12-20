@@ -403,6 +403,14 @@ _fzf_package_selection() {
     [ $rc -eq 1 ] || break
     read -rp ":: Enter: back to the package list " _ </dev/tty
   done
+  # The w marks, also when nothing new got installed (an installed package marked).
+  if [ -f "$state/watch" ]; then
+    local -a add=() del=()
+    mapfile -t add < <(comm -13 <(sort "$state/watch.orig") <(sort "$state/watch") | sed 's/^P://')
+    mapfile -t del < <(comm -23 <(sort "$state/watch.orig") <(sort "$state/watch") | sed 's/^P://')
+    [ ${#add[@]} -gt 0 ] && _pkgwatch pw_watch_add "${add[@]}"
+    [ ${#del[@]} -gt 0 ] && _pkgwatch pw_watch_remove "${del[@]}"
+  fi
   [ ${#picked[@]} -eq 0 ] && print_styled_message "Skipping package installation"
 
   rm -rf "$state"
@@ -470,6 +478,7 @@ Navigate with arrows, ENTER to confirm"
 
     if [ "$choice" = "🚀 Start Installation" ]; then
       start_package_installation
+      _gum_watch_selected
       break
     elif [ "$choice" = "⏭️ Skip Package Installation" ]; then
       print_styled_message "Skipping package installation"
@@ -485,6 +494,46 @@ Navigate with arrows, ENTER to confirm"
     fi
     echo ""
   done
+}
+
+
+# pkgwatch (scripts/functions/pkgwatch) in its own process: it sources
+# common.sh itself and keeps its state there.
+_pkgwatch() {
+  [ -f "$FUNCTIONS_DIR/pkgwatch/pkgwatch.sh" ] || return 0
+  bash "$FUNCTIONS_DIR/pkgwatch/pkgwatch.sh" "$@"
+}
+
+
+# Without fzf: after installing, which of the picked packages pkgwatch should
+# check for updates; the ones it already watches come ticked.
+_gum_watch_selected() {
+  local category line chosen
+  local -a parents=() pre=() keep=()
+  local -A watched=()
+  while IFS= read -r line; do [ -n "$line" ] && watched[$line]=1; done < <(_pkgwatch pw_watched)
+  for category in "${!SELECTED_PACKAGES[@]}"; do
+    while IFS= read -r line; do
+      _split_package_line "$line"
+      [ -n "$_PKG_NAME" ] || continue
+      parents+=("$_PKG_NAME")
+      [ -n "${watched[$_PKG_NAME]}" ] && pre+=(--selected "$_PKG_NAME")
+    done <<< "${SELECTED_PACKAGES[$category]}"
+  done
+  [ ${#parents[@]} -gt 0 ] || return 0
+  chosen=$(gum choose --no-limit "${pre[@]}" --header "Watch for updates with pkgwatch? (Space ticks, Enter)" \
+    "${parents[@]}" </dev/tty) || return 0
+  mapfile -t keep <<< "$chosen"
+  local -a add=() del=()
+  local -A picked=()
+  for line in "${keep[@]}"; do [ -n "$line" ] && picked[$line]=1; done
+  for line in "${parents[@]}"; do
+    if [ -n "${picked[$line]}" ]; then [ -n "${watched[$line]}" ] || add+=("$line")
+    else [ -n "${watched[$line]}" ] && del+=("$line"); fi
+  done
+  [ ${#add[@]} -gt 0 ] && _pkgwatch pw_watch_add "${add[@]}"
+  [ ${#del[@]} -gt 0 ] && _pkgwatch pw_watch_remove "${del[@]}"
+  return 0
 }
 
 
@@ -587,6 +636,8 @@ install_packages() {
 
   print_styled_message "Total: $total packages"
   confirm_action "start installation" || return 1
+  # No pkgwatch "installed by hand — watch it?" popups for what this run puts in.
+  _pkgwatch pw_pause $$
 
   # Collect failures instead of aborting — one bad AUR build should not stop
   # the flatpaks behind it.
@@ -651,6 +702,8 @@ install_packages() {
     print_styled_message "Building $value from source"
     "install_source_$value" || failed+=("source:$value")
   done
+
+  _pkgwatch pw_resume
 
   if [ ${#failed[@]} -gt 0 ]; then
     print_error_message "Failed: ${failed[*]}"

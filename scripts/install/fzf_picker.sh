@@ -5,7 +5,8 @@
 #   fzf_picker.sh --pick <state dir> <out file>
 #       writes the picked names to <out file>; exits 1 on Esc. The state dir
 #       keeps the cache and the ticks, so the installer can bring the list back
-#       as it was when its plan is declined.
+#       as it was when its plan is declined. <state dir>/watch and watch.orig
+#       hold the pkgwatch marks now and at the start (keys, like checked).
 #   fzf_picker.sh
 #       try the UI on its own: prints what it would install, changes nothing.
 #
@@ -14,7 +15,8 @@
 # dependencies (packages.txt "- " lines) right under it, all ticked; unticking
 # it folds them away again. Ctrl-A ticks the cursor's whole category (what the
 # search shows of it), or unticks it when all are. Enter takes the ticked
-# packages, or the one under the cursor when none is.
+# packages, or the one under the cursor when none is. w marks a package for
+# pkgwatch (update checks); packages already in its watch.txt start marked.
 #
 # fzf runs this same script for every key press (--render / --toggle /
 # --preview), so those modes read a cache built once at start (in $STATE,
@@ -33,6 +35,7 @@ CMD="bash $(printf %q "$SELF")"     # works without the exec bit
 #   kind: H category header, P package, D dependency
 #   key:  H:<category>, P:<name>, D:<parent>:<name> — what --toggle gets
 # checked: one key per ticked row
+# watch:   one P:<name> per package marked for pkgwatch
 
 
 # ─── fzf callbacks (cache only, no installer libs) ────────────────────────────
@@ -41,7 +44,8 @@ _render() {
   awk -F'\t' '
     BEGIN {
       while ((getline line < (ENVIRON["STATE"] "/checked")) > 0) chk[line] = 1
-      G = "\033[32m"; Y = "\033[33m"; D = "\033[90m"; B = "\033[1;36m"; R = "\033[0m"
+      while ((getline line < (ENVIRON["STATE"] "/watch")) > 0) wat[line] = 1
+      G = "\033[32m"; Y = "\033[33m"; D = "\033[90m"; B = "\033[1;36m"; M = "\033[35m"; R = "\033[0m"
     }
     function mark(m) {
       gsub(/↑/, Y "↑" G, m)
@@ -54,7 +58,8 @@ _render() {
     $1 == "P" {
       box = ($2 in chk) ? G "[x]" R : "[ ]"
       deps = $8 > 0 ? "  " D "[+" $8 "]" R : ""
-      printf "%s\t  %s %s%s%s%s%s\n", $2, box, $5, mark($7), desc($6), deps, tag($3)
+      w = ($2 in wat) ? "  " M "[watch]" R : ""
+      printf "%s\t  %s %s%s%s%s%s%s\n", $2, box, $5, mark($7), w, desc($6), deps, tag($3)
       next
     }
     $1 == "D" {
@@ -70,7 +75,7 @@ _header() {
   local p d
   p=$(grep -c '^P:' "$STATE/checked")
   d=$(grep -c '^D:' "$STATE/checked")
-  echo "Selected: $p package(s) + $d dependencies"
+  echo "Selected: $p package(s) + $d dependencies · watched by pkgwatch: $(grep -c . "$STATE/watch")"
 }
 
 
@@ -107,6 +112,19 @@ _toggle() {
 }
 
 
+# w: a package in or out of pkgwatch's list (applied after the install).
+_toggle_watch() {
+  if [[ $1 == P:* ]]; then
+    if grep -qxF "$1" "$STATE/watch"; then
+      grep -vxF "$1" "$STATE/watch" > "$STATE/watch.tmp"; mv "$STATE/watch.tmp" "$STATE/watch"
+    else
+      echo "$1" >> "$STATE/watch"
+    fi
+  fi
+  _redraw "$1"
+}
+
+
 # Ctrl-A: the visible packages of the cursor's category, skipping those this
 # distro doesn't install. All ticked → untick them, otherwise tick the rest.
 _toggle_group() {
@@ -135,6 +153,7 @@ _preview() {
   awk -F'\t' -v key="$1" '
     BEGIN {
       while ((getline line < (ENVIRON["STATE"] "/checked")) > 0) chk[line] = 1
+      while ((getline line < (ENVIRON["STATE"] "/watch")) > 0) wat[line] = 1
       T = "\033[1;36m"; I = "\033[3m"; L = "\033[90m"; G = "\033[32m"; Y = "\033[33m"; R = "\033[0m"
       RULE = L "────────────────────────────────" R
     }
@@ -166,6 +185,7 @@ _preview() {
       if (f[7] == "")      field("Status", L "not installed" R)
       else if (f[7] ~ /↑/) field("Status", Y "✓ installed, ↑ update available" R)
       else                 field("Status", G "✓ installed" R)
+      if (f[1] == "P") field("Updates", (f[2] in wat) ? "\033[35mwatched by pkgwatch\033[0m" : L "not watched (w to watch)" R)
       for (i = first; i <= notes; i++) field(i == first ? "Notes" : "", part[i])
 
       if (f[1] == "P" && f[8] > 0) {
@@ -191,6 +211,7 @@ case "$1" in
   --render)  _render; exit ;;
   --header)  _header; exit ;;
   --toggle)  _toggle "$2"; exit ;;
+  --watch)   _toggle_watch "$2"; exit ;;
   --group)   _toggle_group "$2"; exit ;;
   --preview) _preview "$2"; exit ;;
 esac
@@ -270,11 +291,16 @@ if [ ! -s "$STATE/data.tsv" ]; then
       unset ndeps
     done < <(get_all_categories)
   } > "$STATE/data.tsv"
+
+  # pkgwatch marks: what watch.txt lists already, for the packages shown here.
+  awk -F'\t' 'NR == FNR { w["P:" $0] = 1; next } $1 == "P" && ($2 in w) { print $2 }' \
+    <(bash "$FUNCTIONS_DIR/pkgwatch/pkgwatch.sh" pw_watched 2>/dev/null) "$STATE/data.tsv" > "$STATE/watch"
+  cp "$STATE/watch" "$STATE/watch.orig"
 fi
 
-fzf_base_opts "Packages" "$(fzf_keys "j/k ↑↓" move Space tick Ctrl-A "tick whole category" "/ Ctrl-F" search)
+fzf_base_opts "Packages" "$(fzf_keys "j/k ↑↓" move Space tick Ctrl-A "tick whole category" w "watch for updates" "/ Ctrl-F" search)
 $(fzf_keys Enter install Esc cancel Ctrl-/ "hide preview")
-"$'\e[32m'"✓"$'\e[0m'" installed   "$'\e[33m'"↑"$'\e[0m'" update available   "$'\e[32m'"[x]"$'\e[0m'" ticked   [+N] dependencies (unfold when ticked)"
+"$'\e[32m'"✓"$'\e[0m'" installed   "$'\e[33m'"↑"$'\e[0m'" update available   "$'\e[32m'"[x]"$'\e[0m'" ticked   [+N] dependencies (unfold when ticked)   "$'\e[35m'"[watch]"$'\e[0m'" pkgwatch checks it" w
 
 # Parents in packages.txt order, each followed by its ticked dependencies;
 # a dependency shared by two parents is listed once.
@@ -292,6 +318,7 @@ while true; do
     --preview-window='right,45%,wrap' \
     --bind="space:transform:$CMD --toggle {1}" \
     --bind="tab:transform:$CMD --toggle {1}" \
+    --bind="w:transform:$CMD --watch {1}" \
     --bind="ctrl-a:transform:$CMD --group {1}")
   [ $? -eq 0 ] || exit 1
 
@@ -315,3 +342,5 @@ done
 
 echo ":: Would install ${#names[@]} package(s) (trying the picker on its own — nothing installed):"
 printf '   %s\n' "${names[@]}"
+echo ":: pkgwatch: would start watching: $(comm -13 <(sort "$STATE/watch.orig") <(sort "$STATE/watch") | sed 's/^P://' | paste -sd' ')"
+echo ":: pkgwatch: would stop watching:  $(comm -23 <(sort "$STATE/watch.orig") <(sort "$STATE/watch") | sed 's/^P://' | paste -sd' ')"

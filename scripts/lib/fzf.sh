@@ -48,15 +48,16 @@ fzf_keys() {
 }
 
 
-# fzf_base_opts <list label> <footer> — fills FZF_OPTS with the look, the two
-# modes and cycling. The footer (keys + legend, see fzf_keys) stays the same in
+# fzf_base_opts <list label> <footer> [keys] — fills FZF_OPTS with the look, the
+# two modes and cycling. [keys]: more letters the caller binds in list mode
+# ("w"), given back to typing while searching. The footer (keys + legend, see fzf_keys) stays the same in
 # both modes; search mode's own hint is the input label. Callers add their own
 # --preview and Space/Tab/Ctrl-A binds; Space must be bound by the caller, it
 # is unbound while searching.
 fzf_base_opts() {
-  local label="$1" footer="$2"
-  local to_search="show-input+unbind(j,k,/,space)"
-  local to_list="hide-input+rebind(j,k,/,space)"
+  local label="$1" footer="$2" extra="${3:+,$3}"
+  local to_search="show-input+unbind(j,k,/,space$extra)"
+  local to_list="hide-input+rebind(j,k,/,space$extra)"
 
   FZF_OPTS=(
     --ansi --no-sort --exact --cycle --layout=reverse --height=100%

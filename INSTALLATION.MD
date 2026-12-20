@@ -425,7 +425,19 @@ package unfolds its `-` dependencies, all ticked. It hands the names to
 declining it, or nothing installable, reopens the list with the ticks kept
 (the cache and ticks live in a state dir `_fzf_package_selection` passes in).
 fzf calls the script back on every key press (`--render`, `--toggle`,
-`--preview`), so those modes only read that cache.
+`--watch`, `--preview`), so those modes only read that cache.
+
+`w` (`--watch`) marks a package for pkgwatch: `<state>/watch` holds the marked
+`P:` keys, `watch.orig` what `pw_watched` (watch.txt) gave at the start. After
+the loop `_fzf_package_selection` adds the new marks (`pw_watch_add`) and drops
+the removed ones (`pw_watch_remove`). The gum path asks the same with
+`_gum_watch_selected` after `start_package_installation`. `w` is passed to
+`fzf_base_opts` as an extra list-mode key, so searching still types it.
+`install_packages` calls `pw_pause $$` after its confirm and `pw_resume` at the
+end: `pw_ask_check` stays quiet while that pid lives, and resume takes the
+`known` snapshot again, so the installer's packages never get the "watch it?"
+popup. All pkgwatch calls go through `_pkgwatch` (runs `pkgwatch.sh` as its own
+process; nothing when it is missing).
 
 The gum menu marks the same things:
 
