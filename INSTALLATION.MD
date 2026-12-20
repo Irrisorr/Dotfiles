@@ -625,6 +625,14 @@ path (moving that aside would take the original along) and checks "already
 linked" against `readlink` before anything else. `lnk dot` = `mv` + `_lnk_make`
 back.
 
+`desk.sh` sources `default_apps.sh` for `da_data_dirs` (XDG data dirs, user
+first, plus the flatpak exports). `_desk_entries` keeps the first file per id,
+like the launcher does, and prints `id path name nodisplay hidden mark mine`
+with `-` for no mark: `read` with a tab IFS merges empty fields. `_desk_set`
+rewrites one key inside `[Desktop Entry]` only, so `[Desktop Action …]`
+sections keep theirs. After every change `update-desktop-database` runs on the
+user dir.
+
 `pkgwatch/pkgwatch.sh` checks the packages in `pkgwatch/watch.txt` for updates.
 `watch.txt` is gitignored; `pw_list_init` (from `pw_load`, `pw_watch_add` and
 the menu's Edit) creates it from `watch.example.txt` when missing.

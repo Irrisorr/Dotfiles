@@ -21,6 +21,7 @@ menu "🚪 Exit" \
   "Nvim launch|nvim_launch|nvim" \
   "Sync to Dotfiles|sync_main" \
   "Symlink (lnk)|lnk" \
+  "Desktop entries (desk)|desk" \
   "Package manager|package_commands" \
   "Package updates (pkgwatch)|pkgwatch" \
   "Image tools (gowall)|gowall_commands|gowall" \

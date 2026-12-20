@@ -440,6 +440,11 @@ add one line to `config_menu` in `install.sh` — the engine is never touched.
         - `lnk rm <link>` - removes a link (only a link) and offers to bring `<link>.bak` back
         - `lnk ls [dir]` - the links in a folder, ✗ for a missing target; `lnk broken [dir]` - broken links under a folder in fzf, the ticked ones are deleted
         - `lnk` alone asks: the original (gum file picker), then the link path
+    - `desk` - 'Desktop entries (desk)' (`scripts/functions/desk.sh`): launcher entries in `~/.local/share/applications`; `desk` alone is a menu, `desk help` lists it:
+        - why something is hidden: `NoDisplay=true` keeps an app out of the launcher but it still works for "Open with" and links (URL handlers such as `claude-code-url-handler`, the `userapp-…` entries GTK writes when you pick "Open with another app", Waydroid's Android apps); `Hidden=true` counts as deleted. A file in `~/.local/share/applications` overrides the system one with the same name, which is how a system app gets hidden
+        - `desk new` - gum form: name, command (a program, a script or an AppImage path — made executable), icon, comment, terminal, categories, hidden; checked with `desktop-file-validate`
+        - `desk hide` / `desk unhide` - fzf (Tab ticks several, the preview shows the file). Hiding your own file sets `NoDisplay=true`; a system app gets a copy in yours with `NoDisplay=true`. `X-Dotfiles-Hidden=copy|flag` marks what desk did, so unhide deletes desk's copy (the system file is used again) or removes the flag; one hidden by its package gets a copy with `NoDisplay=false`
+        - `desk edit` - opens one in `$EDITOR`; a system one is copied to yours first (it then no longer gets package updates). `desk rm` - deletes your own (to the trash); a system one of the same name shows up again
     - `Sync to Dotfiles` (`scripts/functions/sync/sync.sh`) - menu of sync modules: Zen Sine mod settings, Dux shell state (`dms/session.json`), the files in `sync_map.json` (`sync-private` runs just the latter; see below)
     - 'Package manager' - update / upgrade on both distros, and every `pkg` command right in the same menu (picking one that takes an argument asks for it):
         - `update` - sync package lists (`yay -Sy` / `apt update`)
