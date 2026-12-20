@@ -604,6 +604,14 @@ function that opens a submenu (it calls `menu` again). Having more than one entr
 point, its dispatcher is generic (`… && "$@"`) so the caller — a fish wrapper or
 the asd menu — names which function to run.
 
+`pkg.sh` is one command with subcommands: `PKG_COMMANDS` (name|args|description)
+feeds the menu and `pkg help`, `pkg_main` runs `pkg_<name>` for a listed name
+only, and every `pkg_<name>` branches on `is_arch` / `is_debian`. The dispatcher
+calls `pkg_main "$@"`, so `pkg.fish` passes `$argv` straight through and the asd
+submenu calls `pkg_main` (no argument → its own menu). `fish/completions/pkg.fish`
+repeats the names — keep it in step with `PKG_COMMANDS`. Lists that change with
+the locale are read with `LC_ALL=C` (`pacman -Sl`, `-Qi`, `-Qkk`).
+
 `pkgwatch/pkgwatch.sh` checks the packages in `pkgwatch/watch.txt` for updates.
 `watch.txt` is gitignored; `pw_list_init` (from `pw_load`, `pw_watch_add` and
 the menu's Edit) creates it from `watch.example.txt` when missing.

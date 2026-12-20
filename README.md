@@ -373,7 +373,7 @@ backup would carry it to every machine):
 - You can run aliases by it's name in terminal (see below)
 - You can run menu with all aliases by typing `asd` in terminal and choose needed script
 - Every menu in the repo is one universal `menu` function (`scripts/lib/helpers.sh`). You pass it `"Label|function"` entries (optionally `"Label|function|guard"` to hide an entry unless the guard passes: a command name, `distro:arch` / `distro:debian`, or `test:<function>`; join several with `+`). The **label** is decoupled from the function name, so `package_commands` can show as `System packages`
-- A menu entry whose function calls `menu` again becomes a **submenu** with its own back button — that's how `System packages` (`scripts/functions/system_packages.sh`) opens `System update` / `System upgrade`
+- A menu entry whose function calls `menu` again becomes a **submenu** with its own back button — that's how `System packages` (`scripts/functions/system_packages.sh`) opens `System update` / `System upgrade` / `Package commands (pkg)`
 - Adding an alias = drop a `scripts/functions/<name>.sh` file defining its function, then add one `"Label|<func>"` line to the `menu` call in `scripts/functions/alias_menu.sh`
 - Shared path constants and includes (`DOTFILES_DIR`, `PRIVATE_DIR`, `CONFIG_DIR`, the gum/print helpers, ...) live in `scripts/lib/common.sh` — source it instead of repeating paths
 
@@ -436,6 +436,14 @@ add one line to `config_menu` in `install.sh` — the engine is never touched.
     - 'System packages' - update / upgrade on both distros:
         - `update` - sync package lists (`yay -Sy` / `apt update`)
         - `upgrade` - install all updates: `yay -Syu` / `apt full-upgrade`, plus `flatpak update` (asks before installing, like running them by hand)
+        - `pkg` - 'Package commands (pkg)' (`scripts/functions/pkg.sh`): everyday package commands with the same names on both distros; `pkg` alone opens a menu, `pkg help` lists them, fish completes commands and installed package names:
+            - search / look: `q <word>` installed, `s <word>` repos + AUR, `info`, `files`, `owner <file|command>`, `provides <file>` (also not installed packages; offers `pacman -Fy` / `apt-file` the first time), `why` (install reason + reverse deps), `deps` (tree)
+            - install / remove: `i [name...]`, `r [name...]` (`pacman -Rns` / `apt purge` + `autoremove`); without a name both open an fzf picker (Tab ticks several, preview shows the package)
+            - lists: `explicit` (installed by hand + AUR), `recent [N]`, `history <name>` (from `pacman.log` / `dpkg.log`), `big [N]`
+            - housekeeping: `orphans`, `clean` (`paccache -rk2 -ruk0` and yay's build cache / `apt autoclean`, after a dry run), `pacnew` (`pacdiff` with `nvim -d`; Ubuntu lists `.dpkg-dist`), `check [name]` (`pacman -Qkk` / `dpkg --audit` + `debsums`), `unlock` (stale `db.lck` when nothing runs / `dpkg --configure -a`), `mirrors` (`cachyos-rate-mirrors` or `reflector`)
+            - `downgrade <name>`: pick a version still in the pacman / yay cache (Ubuntu: from `apt-cache madison`), hints how to hold it
+            - `fp list | unused | search <word>`: flatpak
+            - whatever removes or changes something goes through the package manager's own prompt or a confirm
     - `pkgwatch` - 'Package updates (pkgwatch)' (`scripts/functions/pkgwatch/pkgwatch.sh`): updates for the packages listed in `scripts/functions/pkgwatch/watch.txt` and for their direct dependencies. `watch.txt` is personal and kept out of git (copy it between machines yourself); the first run makes it from `watch.example.txt`. The list takes Arch names, one per line; on Ubuntu a name gets `packages.txt`'s override for it (`ubuntu:apt=…`, `ubuntu:flatpak=…`, `ubuntu:skip`), and a line can carry its own tail in the same syntax
         - The check: Arch — `checkupdates` (pacman-contrib: syncs a copy of the db in `/tmp`, no root, no lock on pacman's) and `yay -Qua` for the AUR, dependencies from `pactree -d1`; Ubuntu — `apt list --upgradable` (the lists `apt-daily.timer` refreshes), dependencies from `apt-cache depends`, plus what an upgrade would newly install (`apt-get -s`); flatpaks through `flatpak remote-ls --updates`. The report lists each package `old → new`, its updated dependencies under it (`└`), new ones (`+`), and packages not installed here
         - On its own (systemd user units, no root hooks):

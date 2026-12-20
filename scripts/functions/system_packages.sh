@@ -16,7 +16,8 @@ upgrade_system() {
 package_commands() {
   menu "⬅️ Back" \
     "System update|update_system" \
-    "System upgrade|upgrade_system"
+    "System upgrade|upgrade_system" \
+    "Package commands (pkg)|pkg_main"
 }
 
 # Dispatcher: run the named function when executed directly (fish wrappers pass
