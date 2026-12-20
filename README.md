@@ -405,6 +405,7 @@ Dotfiles/
       apps/          # per-app config functions: zen, kitty, fish, thunar, rofi, ...  (ONE file per app)
     functions/       # everyday shell aliases + alias_menu.sh (the `asd` menu)
       sync/          # sync.sh: copies live configs back into Dotfiles (modules/ + sync_map.json, see below)
+      copyto/        # copyto.sh + copy.txt (what it copies; not in git, made from copy.example.txt)
       pkgwatch/      # pkgwatch.sh + picker.sh (its fzf picker) + watch.txt (the packages it checks for updates; not in git, made from watch.example.txt)
 ```
 
@@ -445,6 +446,12 @@ add one line to `config_menu` in `install.sh` — the engine is never touched.
         - `desk new` - gum form: name, command (a program, a script or an AppImage path — made executable), icon, comment, terminal, categories, hidden; checked with `desktop-file-validate`
         - `desk hide` / `desk unhide` - fzf (Tab ticks several, the preview shows the file). Hiding your own file sets `NoDisplay=true`; a system app gets a copy in yours with `NoDisplay=true`. `X-Dotfiles-Hidden=copy|flag` marks what desk did, so unhide deletes desk's copy (the system file is used again) or removes the flag; one hidden by its package gets a copy with `NoDisplay=false`
         - `desk edit` - opens one in `$EDITOR`; a system one is copied to yours first (it then no longer gets package updates). `desk rm` - deletes your own (to the trash); a system one of the same name shows up again
+    - `copyto` - 'Copy listed files somewhere (copyto)' (`scripts/functions/copyto/copyto.sh`): copies the paths in `scripts/functions/copyto/copy.txt` to a destination you give each time. `copy.txt` is personal and kept out of git; the first run makes it from `copy.example.txt` (`copyto edit` opens it):
+        - a line is `<path> [-exclude ...] [=> name]`: a file or a whole folder, `-pattern` leaves things out (rsync patterns relative to that folder: `-node_modules`, `-/build` only at its top, `-*.log`), `=> name` renames it at the destination. Without `=>` a path keeps its place under `~` (`~/Documents/work` → `<dest>/Documents/work`). `exclude: …` applies to every line; paths with spaces go in quotes
+        - `copyto <dest>` - a folder, a mount point or `user@host:dir`; `copyto` alone offers the plugged-in drives (mounts one that isn't mounted yet), the last 5 destinations, or typing a path
+        - every line is ticked in an fzf list, untick what to skip this time; then a dry run shows files and size per line plus the free space, and only a yes copies. Asks whether to mirror (`--delete`: remove at the destination what is gone here), off by default
+        - rsync, so a second run copies only what changed. FAT / exFAT / NTFS sticks get no permissions or symlinks (links are copied as files). On a removable drive it offers to unmount and power it off at the end
+        - `copyto restore <from>` - the other way, from a copy back to the original paths (overwrites, never deletes)
     - `Sync to Dotfiles` (`scripts/functions/sync/sync.sh`) - menu of sync modules: Zen Sine mod settings, Dux shell state (`dms/session.json`), the files in `sync_map.json` (`sync-private` runs just the latter; see below)
     - 'Package manager' - update / upgrade on both distros, and every `pkg` command right in the same menu (picking one that takes an argument asks for it):
         - `update` - sync package lists (`yay -Sy` / `apt update`)

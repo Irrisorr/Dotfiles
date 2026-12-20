@@ -1,0 +1,17 @@
+# What copyto copies (copyto <dest>, copyto restore <from>). pkgwatch-style:
+# copyto makes copy.txt (kept out of git) from this file on first use; edit
+# that one with `copyto edit`.
+#
+#   <path>  [-exclude ...]  [=> name at the destination]
+#
+# Excludes are rsync patterns relative to that folder: -node_modules anywhere
+# under it, -/build only at its top, -*.log by pattern. Without => a path keeps
+# its place under ~ (~/Documents/work → <dest>/Documents/work). A path with
+# spaces goes in "quotes".
+#
+#   ~/Documents/work
+#   ~/Projects/app             -node_modules -.git -*.log
+#   ~/.ssh/config
+#   ~/Pictures/wallpapers      => wallpapers
+#   "~/My Notes"               -.obsidian/workspace*
+#   exclude: .cache *.tmp      # for every line

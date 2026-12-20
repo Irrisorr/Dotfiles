@@ -38,6 +38,10 @@ Dotfiles/
         sync.sh          # entry point: menu over the modules below
         sync_map.json    # dest -> [sources] mapping (used by modules/map.sh)
         modules/         # one sync per file: map.sh (the map), zen.sh (Sine mod settings), dms.sh (DMS session state)
+      copyto/        # copy listed paths to a drive / folder / host
+        copyto.sh        # parser, rsync runs, drive picker
+        copy.example.txt # header for a new copy.txt
+        copy.txt         # what it copies (gitignored)
       pkgwatch/      # update checks for a package list
         pkgwatch.sh      # checks, units' entry points, upgrade, menu
         picker.sh        # fzf callbacks of its pickers (no common.sh: runs on every key press)
@@ -632,6 +636,18 @@ with `-` for no mark: `read` with a tab IFS merges empty fields. `_desk_set`
 rewrites one key inside `[Desktop Entry]` only, so `[Desktop Action …]`
 sections keep theirs. After every change `update-desktop-database` runs on the
 user dir.
+
+`copyto/copyto.sh`: `ct_parse` turns `copy.txt` into `CT_SRC` (source path),
+`CT_REL` (path at the destination: the `=>` name, else relative to `~`, else
+without the leading `/`) and `CT_EXCL` (newline-separated patterns), plus
+`CT_ALL_EXCL` from `exclude:` lines. Tokens are split with `read -a`, so
+patterns like `*.log` are never globbed. `_ct_rsync` copies one line: a folder as
+`src/` → `dst/` (contents into it), a file as file → file, with `--mkpath`;
+restore swaps the two sides. `_ct_opts` picks `-a`, or for FAT-like
+filesystems (from `findmnt -T` of the nearest existing parent)
+`-rtL --no-perms --no-owner --no-group --modify-window=2`. Drives come from
+`lsblk -J` (removable or hotplug, with a filesystem) via jq; recent destinations
+are kept in `~/.local/state/copyto/recent`.
 
 `pkgwatch/pkgwatch.sh` checks the packages in `pkgwatch/watch.txt` for updates.
 `watch.txt` is gitignored; `pw_list_init` (from `pw_load`, `pw_watch_add` and

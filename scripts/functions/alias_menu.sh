@@ -22,6 +22,7 @@ menu "🚪 Exit" \
   "Sync to Dotfiles|sync_main" \
   "Symlink (lnk)|lnk" \
   "Desktop entries (desk)|desk" \
+  "Copy listed files somewhere (copyto)|copyto|rsync" \
   "Package manager|package_commands" \
   "Package updates (pkgwatch)|pkgwatch" \
   "Image tools (gowall)|gowall_commands|gowall" \
