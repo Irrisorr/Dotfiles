@@ -385,7 +385,7 @@ The two entry points sit at the repo root; everything else lives under `scripts/
 Dotfiles/
   install.sh         # the installer MENUS only (sources the engine, then config_menu + first menu)  (./install.sh)
   post_install.sh    # runs once after reboot: ./post_install.sh
-  systemd/user/      # user units linked into ~/.config/systemd/user by config steps (clipse-prune.timer)
+  systemd/user/      # user units linked into ~/.config/systemd/user by config steps (clipse-prune.timer; pkgwatch.timer/.path + its @ services)
   etc/               # system files copied into /etc by config steps (udev hwdb keyboard fixes; iwlwifi 802.11ax off, by the `wifi` alias; spicetify-reapply + its pacman / apt hook; AppArmor profile for Postman's tarball on Ubuntu)
   scripts/
     lib/             # reusable helpers (no app-specific logic)
@@ -405,6 +405,7 @@ Dotfiles/
       apps/          # per-app config functions: zen, kitty, fish, thunar, rofi, ...  (ONE file per app)
     functions/       # everyday shell aliases + alias_menu.sh (the `asd` menu)
       sync/          # sync.sh: copies live configs back into Dotfiles (modules/ + sync_map.json, see below)
+      pkgwatch/      # pkgwatch.sh + picker.sh (its fzf picker) + watch.txt (the packages it checks for updates; not in git, made from watch.example.txt)
 ```
 
 A script that needs its own folder (assets, a JSON config, ...) just gets a
@@ -435,6 +436,16 @@ add one line to `config_menu` in `install.sh` — the engine is never touched.
     - 'System packages' - update / upgrade on both distros:
         - `update` - sync package lists (`yay -Sy` / `apt update`)
         - `upgrade` - install all updates: `yay -Syu` / `apt full-upgrade`, plus `flatpak update` (asks before installing, like running them by hand)
+    - `pkgwatch` - 'Package updates (pkgwatch)' (`scripts/functions/pkgwatch/pkgwatch.sh`): updates for the packages listed in `scripts/functions/pkgwatch/watch.txt` and for their direct dependencies. `watch.txt` is personal and kept out of git (copy it between machines yourself); the first run makes it from `watch.example.txt`. The list takes Arch names, one per line; on Ubuntu a name gets `packages.txt`'s override for it (`ubuntu:apt=…`, `ubuntu:flatpak=…`, `ubuntu:skip`), and a line can carry its own tail in the same syntax
+        - The check: Arch — `checkupdates` (pacman-contrib: syncs a copy of the db in `/tmp`, no root, no lock on pacman's) and `yay -Qua` for the AUR, dependencies from `pactree -d1`; Ubuntu — `apt list --upgradable` (the lists `apt-daily.timer` refreshes), dependencies from `apt-cache depends`, plus what an upgrade would newly install (`apt-get -s`); flatpaks through `flatpak remote-ls --updates`. The report lists each package `old → new`, its updated dependencies under it (`└`), new ones (`+`), and packages not installed here
+        - On its own (systemd user units, no root hooks):
+            - `pkgwatch.timer` — 3 min after login and every 6 h; a notification whenever there are updates
+            - `pkgwatch.path` — whenever the package database changes: `yay`/`pacman -Sy`, `apt update`, any install or upgrade (the `update` / `upgrade` aliases too). It waits until the package manager is done and doesn't download anything (Arch: pacman's fresh dbs go into checkupdates' copy, then `checkupdates -n`). It notifies only when an update appeared that the last notification didn't have, and closes the notification once nothing is left (after an upgrade). Runs at `Nice=19`, idle I/O
+            - The notification says how many packages (and how many dependencies) and stays until clicked; **Open** opens `pkgwatch` in kitty straight in the picker. A newer check replaces it instead of adding one. Nothing is upgraded on its own. Log: `journalctl --user -u 'pkgwatch*'`
+            - Optional: **ask about packages installed by hand** — after an install, packages new in `pacman -Qqe` / `apt-mark showmanual` that `watch.txt` doesn't cover bring a second notification: **Watch** adds them, **Choose…** opens a picker in kitty, closing it means no (not asked again). More than 10 at once (an installer run) only offers Choose. Their dependencies need no adding: every listed package's direct dependencies are checked with it
+        - The picker (fzf, the installer package picker's look and keys; `gum choose` without fzf): one row per listed package with something new, `[ ] name  old → new  [+N]`. Space ticks a package and unfolds its dependency updates under it (`└ [x] …`), all ticked — untick what you don't want; `+ name new` rows are what the upgrade installs and come with it. Ctrl-A ticks / unticks all, `/` searches, Enter upgrades the ticked ones (the row under the cursor when none is), Esc goes back to the menu. The preview shows versions, the repo (pacman repo / AUR / apt suite / Flathub) and the dependencies
+        - Upgrade — Ubuntu: `apt-get install --only-upgrade` of the ticked packages and dependencies, `flatpak update <ids>`. Arch: everything ticked → the whole system (`upgrade`); only some → `yay -Sy --needed <them>` after a confirm: that's a partial upgrade, which Arch doesn't support (a package left old may break against a new library), so run the full one soon after. It checks again afterwards
+        - Menu: Check now (then the picker), New packages (when some wait for an answer), Edit the list, and on / off for the timer, the path unit and asking about new packages
     - 'Image tools (gowall)' (`scripts/functions/gowall.sh`, if `gowall` is installed) - every gowall feature with a description before each one:
         - `gw` - the menu; `gw <image>` - straight to editing that image
         - Edit an image: recolor to a theme, replace a color, invert, format, brightness/contrast/gamma/saturation, grayscale, flip/mirror, 3D tilt, pixel art, border/grid/round corners, resize, compress, AI upscale, remove background. Every change opens in `swayimg` first: keep it, retry with other settings or drop it; changes stack, Undo goes back one. History lists every version of the session (dropped tries too) with what was done and an image preview in fzf; any of them can be opened, saved or continued from. Nothing reaches `~/Pictures/gowall` until Finish → Save (or Save and set as wallpaper through DMS, or copy to clipboard)

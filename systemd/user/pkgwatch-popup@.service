@@ -1,0 +1,7 @@
+[Unit]
+Description=pkgwatch: notification (%i)
+
+[Service]
+# Waits for the notification's button; restarted with new content, it replaces
+# the shown notification instead of adding one.
+ExecStart=/bin/bash %h/Dotfiles/scripts/functions/pkgwatch/pkgwatch.sh pw_popup %i

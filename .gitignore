@@ -38,3 +38,7 @@ spicetify/CustomApps/marketplace/
 spicetify/CustomApps/listening-stats/
 # Synthesis is per machine (spice / post-install), not for every clone
 spicetify/Extensions/synthesis-spicetify.js
+
+# Personal lists (examples are committed)
+scripts/functions/pkgwatch/watch.txt
+scripts/functions/copyto/copy.txt

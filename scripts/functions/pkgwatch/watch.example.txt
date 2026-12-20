@@ -1,0 +1,8 @@
+# Packages pkgwatch checks for updates, with what they depend on.
+# pkgwatch copies this file to watch.txt (kept out of git, copy it between
+# machines yourself) on first use; edit that one. One per line, the Arch name. Ubuntu uses packages.txt's override
+# for that name (ubuntu:apt=..., ubuntu:flatpak=..., ubuntu:skip); write a tail
+# here only for a package that isn't in packages.txt or should differ:
+#   neovim
+#   dux-shell
+#   sqlite            ubuntu:apt=sqlite3

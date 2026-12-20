@@ -1,0 +1,14 @@
+[Unit]
+Description=pkgwatch: check again when the package database changes
+
+[Path]
+# Arch: sync dbs (pacman/yay -Sy) and installed packages (-S, -U, -R, -Syu).
+PathChanged=/var/lib/pacman/sync
+PathChanged=/var/lib/pacman/local
+# Ubuntu: apt update and dpkg's installed list.
+PathChanged=/var/lib/apt/lists
+PathChanged=/var/lib/dpkg/status
+Unit=pkgwatch@changed.service
+
+[Install]
+WantedBy=default.target

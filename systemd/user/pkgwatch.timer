@@ -1,0 +1,10 @@
+[Unit]
+Description=pkgwatch: check the watched packages after login and every 6 hours
+
+[Timer]
+OnStartupSec=3min
+OnUnitActiveSec=6h
+Unit=pkgwatch@timer.service
+
+[Install]
+WantedBy=timers.target

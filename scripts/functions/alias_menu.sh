@@ -24,6 +24,7 @@ menu "🚪 Exit" \
   "Nvim launch|nvim_launch|nvim" \
   "Sync to Dotfiles|sync_main" \
   "System packages|package_commands" \
+  "Package updates (pkgwatch)|pkgwatch" \
   "Image tools (gowall)|gowall_commands|gowall" \
   "Default apps|default_apps|fzf" \
   "Fonts|fonts|fzf" \

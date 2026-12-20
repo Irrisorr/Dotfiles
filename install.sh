@@ -63,6 +63,7 @@ CONFIG_STEPS=(
   "Wlogout|configure_wlogout|wlogout"
   "Wofi|configure_wofi|wofi"
   "Clipse|configure_clipse|clipse"
+  "pkgwatch (update checks for listed packages)|configure_pkgwatch|systemctl"
   "Fastfetch|configure_fastfetch|fastfetch"
   "Zoom|configure_zoom|zoom"
   "Java|configure_java|java"

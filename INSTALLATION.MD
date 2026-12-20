@@ -14,7 +14,8 @@ branches on the distro.
 Dotfiles/
   install.sh         # installer entry point  (./install.sh)
   post_install.sh    # runs once after reboot  (./post_install.sh)
-  systemd/user/      # user units configure_clipse links into ~/.config/systemd/user (clipse-prune.service/.timer)
+  systemd/user/      # user units config steps link into ~/.config/systemd/user (clipse-prune.service/.timer: configure_clipse;
+                     #   pkgwatch.timer/.path, pkgwatch@.service, pkgwatch-popup@.service: configure_pkgwatch)
   etc/               # system files the config steps copy into /etc (udev/hwdb.d: keyboard fixes, configure_hwdb;
                      #   spicetify-reapply.sh + pacman.d/hooks, apt/apt.conf.d: spicetify after Spotify updates, configure_spicetify;
                      #   apparmor.d/postman: user namespaces for Postman's tarball on Ubuntu, install_source_postman;
@@ -37,6 +38,11 @@ Dotfiles/
         sync.sh          # entry point: menu over the modules below
         sync_map.json    # dest -> [sources] mapping (used by modules/map.sh)
         modules/         # one sync per file: map.sh (the map), zen.sh (Sine mod settings), dms.sh (DMS session state)
+      pkgwatch/      # update checks for a package list
+        pkgwatch.sh      # checks, units' entry points, upgrade, menu
+        picker.sh        # fzf callbacks of its pickers (no common.sh: runs on every key press)
+        watch.example.txt # header for a new watch.txt
+        watch.txt        # the packages it checks (gitignored)
 ```
 
 ## `common.sh` (constants + includes)
@@ -598,8 +604,55 @@ function that opens a submenu (it calls `menu` again). Having more than one entr
 point, its dispatcher is generic (`… && "$@"`) so the caller — a fish wrapper or
 the asd menu — names which function to run.
 
+`pkgwatch/pkgwatch.sh` checks the packages in `pkgwatch/watch.txt` for updates.
+`watch.txt` is gitignored; `pw_list_init` (from `pw_load`, `pw_watch_add` and
+the menu's Edit) creates it from `watch.example.txt` when missing.
+It reuses the package engine: `load_package_index` reads `packages.txt`, a
+`watch.txt` line with a tail overrides that entry in `_PKG_SPEC`, and
+`resolve_package` gives this distro's name (native / flatpak / skip). `pw_check
+[local]` writes the report and `updates.tsv` to `~/.local/state/pkgwatch/`, in
+the format of `picker.sh`: a `P` row per listed package with something new, `D`
+rows for its updated direct dependencies, `N` rows for what an upgrade would
+newly install (Ubuntu). Exit 0 = updates, 1 = none, 2 = couldn't check
+(`checkupdates` exits 1 offline). `local` doesn't download: pacman's sync dbs
+are copied into checkupdates' copy where newer (`cp -u`), then `checkupdates -n`.
+
+The pickers work like `install/fzf_picker.sh`: `_pw_fzf` runs fzf over
+`<dir>/data.tsv`, and fzf calls `picker.sh --render/--toggle/--all/--preview`
+on every key press, which keep the ticks in `<dir>/checked` and only read those
+two files (no `common.sh`). `pw_pick_upgrade` → `pw_upgrade` turns the ticked
+rows into one `apt-get install --only-upgrade` / `yay -Sy --needed` (Arch, only
+some ticked, after a confirm) / `pkg_upgrade -i` (Arch, all ticked) plus
+`flatpak update`.
+
+The units (`pw_units_link` links them, `pw_enable` / `pw_disable timer|path|ask`
+are what the installer step and the menu call):
+
+- `pkgwatch.timer` → `pkgwatch@timer.service`, `pkgwatch.path` (`PathChanged=`
+  on `/var/lib/pacman/{sync,local}`, `/var/lib/apt/lists`, `/var/lib/dpkg/status`)
+  → `pkgwatch@changed.service`. Both run `pw_service %i` under `flock`;
+  `changed` first waits until `db.lck` is gone and no apt/dpkg runs (idle twice,
+  5 s apart), checks with `local`, and restarts the popup only when
+  `updates.tsv` has a `key version` the `notified` file doesn't. No updates
+  closes the popup (`_pw_popup_close`: stop the unit, `CloseNotification` over
+  gdbus).
+- `pkgwatch-popup@updates|new.service` runs `pw_popup %i`: `stdbuf -oL
+  notify-send -p -t 0 -A …`, keeping the id in `popup-<kind>.id` while it's shown
+  so a restart replaces it (`-r <id>`). Open starts kitty through `systemd-run
+  --user`, outside the popup unit, so a later restart doesn't kill an upgrade.
+- `ask` (a flag file in the state dir): `pw_ask_check`, on `changed` runs,
+  compares `pacman -Qqe` / `apt-mark showmanual` with the `known` snapshot; new
+  names not covered by `watch.txt` (by name, resolved name or provider) go to
+  `new` and `pkgwatch-popup@new`. `pw_watch_add` appends to `watch.txt`, on
+  Ubuntu under the `packages.txt` name whose `ubuntu:apt=` is that package.
+
+The config step **pkgwatch** (`install/apps/pkgwatch.sh`) installs
+`pacman-contrib` / `libnotify` / `glib2` (Ubuntu: `libnotify-bin`,
+`libglib2.0-bin`) when missing, then enables the timer, the path unit and,
+optionally, asking about new packages.
+
 Files the installer's config steps also source and call (`default_apps.sh`,
-`fonts.sh`, `gowall.sh`, `spicetify.sh`) end in `if [ "${BASH_SOURCE[0]}" = "$0" ];
+`fonts.sh`, `gowall.sh`, `spicetify.sh`, `pkgwatch/pkgwatch.sh`) end in `if [ "${BASH_SOURCE[0]}" = "$0" ];
 then "$@"; fi` instead: the `&&` form returns 1 when sourced, which breaks
 `. file && func`.
 

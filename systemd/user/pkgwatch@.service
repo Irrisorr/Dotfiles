@@ -1,0 +1,11 @@
+[Unit]
+Description=pkgwatch: check the watched packages for updates (%i)
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+# %i: timer (after login, every 6 h) or changed (pkgwatch.path saw the package
+# db change: a sync, an install or an upgrade by any tool).
+ExecStart=/bin/bash %h/Dotfiles/scripts/functions/pkgwatch/pkgwatch.sh pw_service %i
+Nice=19
+IOSchedulingClass=idle
