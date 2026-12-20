@@ -618,6 +618,13 @@ menu calls `pkg_ask <name>`. `fish/completions/pkg.fish`
 repeats the names — keep it in step with `PKG_COMMANDS`. Lists that change with
 the locale are read with `LC_ALL=C` (`pacman -Sl`, `-Qi`, `-Qkk`).
 
+`lnk.sh` doesn't use `create_symlink` (the installer's helper keeps every
+backup without asking): `_lnk_make` moves an existing path to `.bak`, links, and
+then asks about the backup. It refuses when the original lies inside the link
+path (moving that aside would take the original along) and checks "already
+linked" against `readlink` before anything else. `lnk dot` = `mv` + `_lnk_make`
+back.
+
 `pkgwatch/pkgwatch.sh` checks the packages in `pkgwatch/watch.txt` for updates.
 `watch.txt` is gitignored; `pw_list_init` (from `pw_load`, `pw_watch_add` and
 the menu's Edit) creates it from `watch.example.txt` when missing.

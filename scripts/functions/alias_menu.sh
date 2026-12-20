@@ -20,6 +20,7 @@ menu "🚪 Exit" \
   "Rain animation|rain_commands|terminal-rain" \
   "Nvim launch|nvim_launch|nvim" \
   "Sync to Dotfiles|sync_main" \
+  "Symlink (lnk)|lnk" \
   "Package manager|package_commands" \
   "Package updates (pkgwatch)|pkgwatch" \
   "Image tools (gowall)|gowall_commands|gowall" \

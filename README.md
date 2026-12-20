@@ -434,6 +434,12 @@ add one line to `config_menu` in `install.sh` — the engine is never touched.
     - `rain` - Rain animation (if installed `terminal-rain` package)
     - `rain-float` - Rain animation in mini floating window (if installed `terminal-rain` package)
     - `vim` - open **nvim** on **ide** workspace and maximize window (if installed `neovim` package)
+    - `lnk` - 'Symlink (lnk)' (`scripts/functions/lnk.sh`), arguments in `ln -s` order: first the **original** (parent, the real file / folder), then the **link** (child, the new path that points at it). Paths are stored absolute, so relative ones work. `lnk help` lists it all:
+        - `lnk [-y] <original> <link>` - whatever already sits at the link path is moved to `<link>.bak`; at the end it asks whether to delete that backup (to the trash; `-y` deletes without asking). An old link there is just replaced, a link already pointing there is left alone. A link path ending in `/` means "inside that folder", named after the original
+        - `lnk dot <file> [dest]` - moves a file / folder into Dotfiles (`~/.config/x` → `~/Dotfiles/x`, asks with that as the default) and leaves a link in its place; doesn't touch git or the installer
+        - `lnk rm <link>` - removes a link (only a link) and offers to bring `<link>.bak` back
+        - `lnk ls [dir]` - the links in a folder, ✗ for a missing target; `lnk broken [dir]` - broken links under a folder in fzf, the ticked ones are deleted
+        - `lnk` alone asks: the original (gum file picker), then the link path
     - `Sync to Dotfiles` (`scripts/functions/sync/sync.sh`) - menu of sync modules: Zen Sine mod settings, Dux shell state (`dms/session.json`), the files in `sync_map.json` (`sync-private` runs just the latter; see below)
     - 'Package manager' - update / upgrade on both distros, and every `pkg` command right in the same menu (picking one that takes an argument asks for it):
         - `update` - sync package lists (`yay -Sy` / `apt update`)
