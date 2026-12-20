@@ -19,6 +19,7 @@ declare -A _PKG_INSTALLED _PKG_UPGRADABLE _PKG_REAL
 #
 #   entry = "Label|function"          — run `function` when picked
 #           "Label|function|guard"    — same, but hidden unless the guard passes
+#           "Label|function arg"      — the function with fixed arguments
 #
 #   guard = tok[+tok...]   all tokens must pass
 #     distro:<id>   matches $DISTRO or $DISTRO_FAMILY  (distro:arch, distro:debian)
@@ -91,7 +92,10 @@ menu() {
     for i in "${!funcs[@]}"; do
       if [ "${options[$i]}" = "$choice" ]; then
         STEP_FAILED=0
-        "${funcs[$i]}"
+        # The function field may carry words after the name ("pkg_ask info").
+        local -a call
+        read -ra call <<< "${funcs[$i]}"
+        "${call[@]}"
         local rc=$?
         # A step returns its last command's status; an earlier failed action
         # inside it would otherwise still show ✓.

@@ -372,8 +372,8 @@ backup would carry it to every machine):
 - Each alias is its own file in `scripts/functions/<func_name>.sh` (one function per file)
 - You can run aliases by it's name in terminal (see below)
 - You can run menu with all aliases by typing `asd` in terminal and choose needed script
-- Every menu in the repo is one universal `menu` function (`scripts/lib/helpers.sh`). You pass it `"Label|function"` entries (optionally `"Label|function|guard"` to hide an entry unless the guard passes: a command name, `distro:arch` / `distro:debian`, or `test:<function>`; join several with `+`). The **label** is decoupled from the function name, so `package_commands` can show as `System packages`
-- A menu entry whose function calls `menu` again becomes a **submenu** with its own back button — that's how `System packages` (`scripts/functions/system_packages.sh`) opens `System update` / `System upgrade` / `Package commands (pkg)`
+- Every menu in the repo is one universal `menu` function (`scripts/lib/helpers.sh`). You pass it `"Label|function"` entries (optionally `"Label|function|guard"` to hide an entry unless the guard passes: a command name, `distro:arch` / `distro:debian`, or `test:<function>`; join several with `+`). The **label** is decoupled from the function name, so `package_commands` can show as `Package manager`. The function field may carry fixed arguments (`"Label|pkg_ask info"`)
+- A menu entry whose function calls `menu` again becomes a **submenu** with its own back button — that's how `Package manager` (`scripts/functions/system_packages.sh`) lists update / upgrade and every `pkg` command, `Environment variables` groups the env helpers and `Rain animation` its two modes
 - Adding an alias = drop a `scripts/functions/<name>.sh` file defining its function, then add one `"Label|<func>"` line to the `menu` call in `scripts/functions/alias_menu.sh`
 - Shared path constants and includes (`DOTFILES_DIR`, `PRIVATE_DIR`, `CONFIG_DIR`, the gum/print helpers, ...) live in `scripts/lib/common.sh` — source it instead of repeating paths
 
@@ -426,17 +426,19 @@ add one line to `config_menu` in `install.sh` — the engine is never touched.
 #### Scripts (just type name of script in terminal or use `asd` menu)
 
 - `asd` - Menu with all useful scripts by choosing from list:
+    - 'Environment variables (env, JAVA_HOME)' - submenu with the three below:
     - `set-env <var_name> <var_value>` - Set a new environment variable (writes to `config.fish`; with no args it asks via `gum`). Applied in the current shell right away, no restart needed
     - `delete-env <var_name>` - Delete an environment variable (with no args it lets you pick via `gum`). Removed from the current shell right away
     - `set-java` - Set Java environment variable with selection from existing java versions (check `/usr/lib/jvm/`)
+    - 'Rain animation' - submenu: in this terminal / in a small floating window (if installed `terminal-rain` package):
     - `rain` - Rain animation (if installed `terminal-rain` package)
     - `rain-float` - Rain animation in mini floating window (if installed `terminal-rain` package)
     - `vim` - open **nvim** on **ide** workspace and maximize window (if installed `neovim` package)
     - `Sync to Dotfiles` (`scripts/functions/sync/sync.sh`) - menu of sync modules: Zen Sine mod settings, Dux shell state (`dms/session.json`), the files in `sync_map.json` (`sync-private` runs just the latter; see below)
-    - 'System packages' - update / upgrade on both distros:
+    - 'Package manager' - update / upgrade on both distros, and every `pkg` command right in the same menu (picking one that takes an argument asks for it):
         - `update` - sync package lists (`yay -Sy` / `apt update`)
         - `upgrade` - install all updates: `yay -Syu` / `apt full-upgrade`, plus `flatpak update` (asks before installing, like running them by hand)
-        - `pkg` - 'Package commands (pkg)' (`scripts/functions/pkg.sh`): everyday package commands with the same names on both distros; `pkg` alone opens a menu, `pkg help` lists them, fish completes commands and installed package names:
+        - `pkg` - 'Package commands (pkg)' (`scripts/functions/pkg.sh`): everyday package commands with the same names on both distros; `pkg` alone opens a menu, `pkg help` lists them, asd → Package manager lists them next to update / upgrade, fish completes commands and installed package names:
             - search / look: `q <word>` installed, `s <word>` repos + AUR, `info`, `files`, `owner <file|command>`, `provides <file>` (also not installed packages; offers `pacman -Fy` / `apt-file` the first time), `why` (install reason + reverse deps), `deps` (tree)
             - install / remove: `i [name...]`, `r [name...]` (`pacman -Rns` / `apt purge` + `autoremove`); without a name both open an fzf picker (Tab ticks several, preview shows the package)
             - lists: `explicit` (installed by hand + AUR), `recent [N]`, `history <name>` (from `pacman.log` / `dpkg.log`), `big [N]`

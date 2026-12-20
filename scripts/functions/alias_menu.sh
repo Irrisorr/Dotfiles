@@ -16,14 +16,11 @@ while IFS= read -r f; do
 done < <(find "$FUNCTIONS_DIR" -type f -name '*.sh')
 
 menu "🚪 Exit" \
-  "Set env var|set_env|fish" \
-  "Delete env var|delete_env|fish" \
-  "Set JAVA_HOME|set_java_env" \
-  "Rain animation|terminal_rain|terminal-rain" \
-  "Rain animation (floating)|terminal_rain_float|terminal-rain" \
+  "Environment variables (env, JAVA_HOME)|env_commands" \
+  "Rain animation|rain_commands|terminal-rain" \
   "Nvim launch|nvim_launch|nvim" \
   "Sync to Dotfiles|sync_main" \
-  "System packages|package_commands" \
+  "Package manager|package_commands" \
   "Package updates (pkgwatch)|pkgwatch" \
   "Image tools (gowall)|gowall_commands|gowall" \
   "Default apps|default_apps|fzf" \

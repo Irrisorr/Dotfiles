@@ -354,25 +354,26 @@ pkg_help() {
   done
 }
 
-# Menu: pick a command, type its argument if it takes one.
+# pkg_ask <name> — runs a command, first asking for its argument if it takes
+# one (the asd Package manager menu and `pkg` alone).
+pkg_ask() {
+  local e args="" arg
+  for e in "${PKG_COMMANDS[@]}"; do [ "${e%%|*}" = "$1" ] && { args=${e#*|}; args=${args%|*}; }; done
+  if [ -n "$args" ]; then
+    arg=$(gum input --header "pkg $1 $args" --placeholder "${args//[<>\[\]]/}" </dev/tty) || return 1
+    # shellcheck disable=SC2086 # several names may be typed
+    pkg_main "$1" $arg
+  else
+    pkg_main "$1"
+  fi
+}
+
 pkg_menu() {
   local -a labels=()
-  local e name args desc pick arg
-  for e in "${PKG_COMMANDS[@]}"; do
-    name=${e%%|*} desc=${e##*|} args=${e#*|} args=${args%|*}
-    labels+=("$(printf '%-10s %s' "$name" "$desc")")
-  done
-  pick=$(gum choose --header "pkg — package commands" "${labels[@]}" "🚪 Exit" </dev/tty) || return 0
-  name=${pick%% *}
-  for e in "${PKG_COMMANDS[@]}"; do [ "${e%%|*}" = "$name" ] && args=${e#*|} args=${args%|*}; done
-  [ "$name" = "🚪" ] || [ -z "$name" ] && return 0
-  if [[ $args == "<"* || $args == "["* || $name == fp ]]; then
-    arg=$(gum input --header "pkg $name $args" --placeholder "${args//[<>\[\]]/}" </dev/tty) || return 0
-    # shellcheck disable=SC2086 # several names may be typed
-    pkg_main "$name" $arg
-  else
-    pkg_main "$name"
-  fi
+  local e pick
+  for e in "${PKG_COMMANDS[@]}"; do labels+=("$(printf '%-10s %s' "${e%%|*}" "${e##*|}")"); done
+  pick=$(gum choose --height 30 --header "pkg — package commands" "${labels[@]}" "🚪 Exit" </dev/tty) || return 0
+  [[ $pick == "🚪 Exit" ]] || pkg_ask "${pick%% *}"
 }
 
 pkg_main() {

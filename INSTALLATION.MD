@@ -160,7 +160,9 @@ menu <back_label> <entry>...
 ```
 
 * **Custom labels** — the label shown in the terminal is decoupled from the
-  function name (`"System packages|package_commands"` shows `System packages`).
+  function name (`"Package manager|package_commands"` shows `Package manager`).
+* **Arguments** — words after the function name are passed to it
+  (`"q  search installed|pkg_ask q"`); `menu` splits the field with `read -ra`.
 * **Guards** — an optional third field hides the entry unless it passes. Several
   tokens can be joined with `+`, and all of them must pass:
   * `<command>` — that command exists (`"Zen Browser|configure_zen|zen-browser"`);
@@ -591,9 +593,9 @@ folder — assets, a JSON config, etc. — just gets a subfolder (e.g.
 
 ```bash
 menu "🚪 Exit" \
-  "Set env var|set_env|fish" \
-  "Rain animation|terminal_rain|terminal-rain" \
-  "System packages|package_commands"
+  "Environment variables (env, JAVA_HOME)|env_commands" \
+  "Rain animation|rain_commands|terminal-rain" \
+  "Package manager|package_commands"
 ```
 
 Fish wrappers in `fish/functions/` just run the file and pass arguments:
@@ -602,13 +604,17 @@ Fish wrappers in `fish/functions/` just run the file and pass arguments:
 `system_packages.sh` defines `update_system` / `upgrade_system` (via `pkg_sync` / `pkg_upgrade`, so the same on both distros), and a `package_commands`
 function that opens a submenu (it calls `menu` again). Having more than one entry
 point, its dispatcher is generic (`… && "$@"`) so the caller — a fish wrapper or
-the asd menu — names which function to run.
+the asd menu — names which function to run. `package_commands` sources `pkg.sh`
+and builds one entry per `PKG_COMMANDS` line (`pkg_ask <name>`, which asks for
+the argument), so the pkg commands sit in the same menu as update / upgrade.
+`env_commands` (in `set_env.sh`) and `rain_commands` (in `terminal_rain.sh`)
+are plain submenus.
 
 `pkg.sh` is one command with subcommands: `PKG_COMMANDS` (name|args|description)
 feeds the menu and `pkg help`, `pkg_main` runs `pkg_<name>` for a listed name
 only, and every `pkg_<name>` branches on `is_arch` / `is_debian`. The dispatcher
 calls `pkg_main "$@"`, so `pkg.fish` passes `$argv` straight through and the asd
-submenu calls `pkg_main` (no argument → its own menu). `fish/completions/pkg.fish`
+menu calls `pkg_ask <name>`. `fish/completions/pkg.fish`
 repeats the names — keep it in step with `PKG_COMMANDS`. Lists that change with
 the locale are read with `LC_ALL=C` (`pacman -Sl`, `-Qi`, `-Qkk`).
 

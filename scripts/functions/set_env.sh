@@ -36,4 +36,12 @@ set_env() {
   fi
 }
 
+# asd submenu: every env helper in one place.
+env_commands() {
+  menu "⬅️ Back" \
+    "Set env var|set_env|fish" \
+    "Delete env var|delete_env|fish" \
+    "Set JAVA_HOME|set_java_env"
+}
+
 [ "${BASH_SOURCE[0]}" = "$0" ] && set_env "$@"
