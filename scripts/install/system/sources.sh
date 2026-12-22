@@ -686,6 +686,103 @@ install_source_spicetify() {
 
 # ─── Installed checks for the package picker (see the contract above) ─────────
 
+# Hyprshot is one bash script; the tools it calls come from apt (hyprpicker,
+# for --freeze, has its own line in packages.txt).
+install_source_hyprshot() {
+  local tag tmp rc=0
+  pkg_install curl grim slurp jq wl-clipboard libnotify-bin || return 1
+  tag=$(_github_latest_tag Gustash/Hyprshot) || { print_error_message "hyprshot: could not find the latest release"; return 1; }
+
+  tmp=$(mktemp -d)
+  curl -fsSL -o "$tmp/hyprshot" "https://raw.githubusercontent.com/Gustash/Hyprshot/$tag/hyprshot" \
+    && sudo install -m 755 "$tmp/hyprshot" /usr/local/bin/hyprshot \
+    || rc=1
+  rm -rf "$tmp"
+
+  [ $rc -eq 0 ] && echo ":: hyprshot $tag installed to /usr/local/bin/hyprshot"
+  return $rc
+}
+
+
+# Vimix GTK themes: every color and size, like the AUR package. Built as the
+# user into a temp dir, so upstream's install.sh never runs as root.
+install_source_vimix() {
+  local tag tmp rc=0
+  pkg_install curl sassc gtk2-engines-murrine || return 1
+  tag=$(_github_latest_tag vinceliuice/vimix-gtk-themes) || { print_error_message "vimix: could not find the latest release"; return 1; }
+
+  tmp=$(mktemp -d)
+  mkdir "$tmp/src" "$tmp/themes"
+  echo ":: Building the Vimix themes $tag"
+  if curl -fsSL "https://github.com/vinceliuice/vimix-gtk-themes/archive/refs/tags/$tag.tar.gz" \
+       | tar -xz -C "$tmp/src" --strip-components=1 \
+     && (cd "$tmp/src" && ./install.sh -t all -s all -d "$tmp/themes") >/dev/null \
+     && compgen -G "$tmp/themes/Vimix*" >/dev/null; then
+    sudo mkdir -p /usr/share/themes \
+      && sudo cp -r --no-preserve=ownership "$tmp"/themes/Vimix* /usr/share/themes/ \
+      || rc=1
+  else
+    print_error_message "vimix: download or build failed"
+    rc=1
+  fi
+  rm -rf "$tmp"
+  return $rc
+}
+
+
+# Waydroid's own apt repo, what its https://repo.waydro.id script sets up —
+# written here instead of piping that script into a root shell.
+# First start: `sudo waydroid init`.
+install_source_waydroid() {
+  local keyring="/usr/share/keyrings/waydroid.gpg" codename
+  is_debian || { print_error_message "waydroid: Debian-family only"; return 1; }
+  # Mint and other derivatives name their Ubuntu base in UBUNTU_CODENAME.
+  codename=$(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+  [ -n "$codename" ] || { print_error_message "waydroid: no release codename in /etc/os-release"; return 1; }
+
+  pkg_install ca-certificates curl || return 1
+  curl -fsSL -o /dev/null "https://repo.waydro.id/dists/$codename/Release" \
+    || { print_error_message "waydroid: repo.waydro.id has nothing for $codename"; return 1; }
+  sudo curl -fsSLo "$keyring" https://repo.waydro.id/waydroid.gpg || return 1
+  echo "deb [signed-by=$keyring] https://repo.waydro.id/ $codename main" \
+    | sudo tee /etc/apt/sources.list.d/waydroid.list >/dev/null || return 1
+
+  pkg_sync || return 1
+  pkg_install waydroid
+}
+
+
+# Hamachi: vpn.net's .deb (the last Linux release, 2019). It declares no
+# dependencies and predates systemd units, so it gets the unit the AUR package
+# ships: Ubuntu 26.10's systemd no longer reads init scripts.
+install_source_hamachi() {
+  [ "$(uname -m)" = x86_64 ] || { print_error_message "hamachi: this installer covers x86_64 only"; return 1; }
+  _deb_install hamachi "https://vpn.net/installers/logmein-hamachi_2.1.0.203-1_amd64.deb" || return 1
+
+  sudo tee /etc/systemd/system/logmein-hamachi.service >/dev/null <<'EOF' || return 1
+[Unit]
+Description=LogMeIn Hamachi daemon
+After=local-fs.target network.target
+
+[Service]
+ExecStart=/opt/logmein-hamachi/bin/hamachid
+Type=forking
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  sudo systemctl daemon-reload
+}
+
+
+# terminal-rain: on neither PyPI nor apt. pipx keeps it in its own venv and
+# links ~/.local/bin/terminal-rain; --force makes a re-run fetch it again.
+install_source_terminal_rain() {
+  pkg_install git pipx || return 1
+  pipx install --force "git+https://github.com/rmaake1/terminal-rain-lightning.git"
+}
+
+
 installed_source_clipse()         { command -v clipse &>/dev/null; }
 installed_source_jetbrains_nerd() { fc-list 2>/dev/null | grep -q "JetBrainsMono Nerd"; }
 installed_source_freeoffice()     { pkg_installed softmaker-freeoffice-2024; }
@@ -713,3 +810,8 @@ installed_source_zed()             { [ -x "$HOME/.local/bin/zed" ]; }
 installed_source_postman()         { [ -x "$HOME/.local/share/postman/Postman" ]; }
 installed_source_claude_code()     { [ -x "$HOME/.local/bin/claude" ] || command -v claude &>/dev/null; }
 installed_source_claude_desktop()  { pkg_installed claude-desktop; }
+installed_source_hyprshot()        { [ -x /usr/local/bin/hyprshot ]; }
+installed_source_vimix()           { compgen -G "/usr/share/themes/Vimix*" >/dev/null; }
+installed_source_waydroid()        { pkg_installed waydroid; }
+installed_source_hamachi()         { pkg_installed logmein-hamachi; }
+installed_source_terminal_rain()   { [ -x "$HOME/.local/bin/terminal-rain" ]; }

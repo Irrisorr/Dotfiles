@@ -237,7 +237,7 @@ _source_of() {
       if is_arch; then
         [ -n "${_ARCH_REPO[$value]}" ] && echo "pacman ($value)" || echo "AUR ($value)"
       else
-        echo "apt ($value)${repo:+ from ppa:$repo}"
+        echo "apt ($value)${repo:+ from ppa:${repo//,/, ppa:}}"
       fi
       ;;
     flatpak) echo "Flathub ($value)" ;;

@@ -1,7 +1,7 @@
 # Hypr Ecosystem | hyprland
-hyprshot               ubuntu:skip (screenshots of a window, region or output | Ubuntu: shell script, no .deb)
+hyprshot               ubuntu:source=hyprshot (screenshots of a window, region or output | Ubuntu: upstream's script, re-run to update)
 hyprswitch             ubuntu:skip (alt-tab window switcher | Ubuntu: no releases, source only)
-ags-hyprpanel-git      ubuntu:skip (HyprPanel: bar, notifications and menus | Ubuntu: not packaged)
+ags-hyprpanel-git      ubuntu:skip (HyprPanel: bar, notifications and menus | Ubuntu: not packaged, upstream is archived)
 hyprpaper (wallpaper daemon)
 hyprlock (lock screen)
 xdg-desktop-portal (default portal)
@@ -11,7 +11,7 @@ hyprpicker (color picker)
 nwg-displays (monitor layout tool)
 
 # niri Ecosystem | niri
-niri                   ubuntu:ppa=duxlabs/dux-repo (the compositor itself)
+niri                   ubuntu:ppa=duxlabs/dux-repo (the compositor itself | Ubuntu: 26.04+)
 xdg-desktop-portal (default portal)
 xdg-desktop-portal-gtk (implements most of the basic functionality)
 xdg-desktop-portal-gnome (required for screencasting support)
@@ -19,8 +19,7 @@ xdg-user-dirs (home directories: Desktop, Downloads, ...)
 xdg-user-dirs-gtk (the same directories in GTK's sidebar)
 gnome-keyring (implements the Secret portal, required for certain apps to work)
 xwayland-satellite     ubuntu:ppa=duxlabs/dux-repo (to run X11 apps like Steam or Discord)
-quickshell             ubuntu:ppa=duxlabs/dux-repo (DMS's framework | Ubuntu: dms needs it from this PPA, not only from its own)
-dux-shell              ubuntu:ppa=duxlabs/dms ubuntu:apt=dms (Dux shell: panel bar, launcher, notifications, settings)
+dux-shell              ubuntu:ppa=duxlabs/dux-repo ubuntu:ppa=duxlabs/dms ubuntu:apt=dms (Dux shell: panel bar, launcher, notifications, settings | Ubuntu: 26.04+)
 - matugen              ubuntu:ppa=duxlabs/dux-repo (wallpaper-based colors)
 - dux-gop              ubuntu:ppa=duxlabs/dux-repo (dgop: system stats for DMS widgets and the dgop top monitor)
 - cava (DMS audio visualizer widget)
@@ -55,8 +54,8 @@ fish (the shell)
 # Runners
 wofi (app launcher)
 rofi (app launcher and menus)
-anyrun                 ubuntu:skip (app launcher with plugins | Ubuntu: no .deb, tarball only)
-walker                 ubuntu:skip (app launcher | Ubuntu: no .deb, tarball only)
+anyrun                 ubuntu:skip (app launcher with plugins | Ubuntu: source only)
+walker                 ubuntu:skip (app launcher | Ubuntu: no .deb; also needs elephant built with its plugins)
 
 # Sync
 syncthing (syncs folders between devices, e.g. Obsidian with the phone)
@@ -89,7 +88,7 @@ freeoffice             ubuntu:source=freeoffice (office suite | Ubuntu: adds the
 rnote                  ubuntu:flatpak=com.github.flxzt.rnote (handwritten notes and sketches)
 
 # Themes
-vimix-gtk-themes       ubuntu:skip (GTK theme | Ubuntu: not packaged)
+vimix-gtk-themes       ubuntu:source=vimix (GTK theme | Ubuntu: built from the release, re-run to update)
 
 # Cursors
 bibata-cursor-theme (cursor theme)
@@ -114,7 +113,7 @@ nautilus              (gnome/gtk fm)
 # Virtual Machines
 gnome-boxes (virtual machines)
 scrcpy (shows and controls an Android phone on the laptop over USB)
-waydroid               ubuntu:skip (android vm for wayland | Ubuntu: own repo at repo.waydro.id)
+waydroid               ubuntu:source=waydroid (android vm for wayland | Ubuntu: Waydroid's apt repo, updates with apt)
 
 # Packages For System
 gnome-calculator (calculator)
@@ -137,7 +136,7 @@ polkit-gnome           ubuntu:apt=policykit-1-gnome (password prompts for apps t
 mate-polkit (password prompts for apps that need root, the one niri starts)
 libfprint-2-tod1-goodix-v2 arch:source=goodix ubuntu:source=goodix (driver for my fingerprint device (27c6:550a: Shenzhen Goodix Technology))
 fprintd (fingerprint login and sudo)
-logmein-hamachi        ubuntu:skip (VPN service | Ubuntu: .deb at vpn.net, unversioned URL)
+logmein-hamachi        ubuntu:source=hamachi (VPN service | Ubuntu: vpn.net's .deb)
 
 # Games and Launchers
 steam                  ubuntu:apt=steam-installer (games)
@@ -160,7 +159,7 @@ gowall                 ubuntu:source=gowall (image converter | Ubuntu: upstream 
 - tesseract-data-eng   ubuntu:apt=tesseract-ocr-eng (its English)
 - tesseract-data-rus   ubuntu:apt=tesseract-ocr-rus (its Russian)
 inxi (detailed system info in the terminal)
-terminal-rain-lightning ubuntu:skip (tui rain in terminal | Ubuntu: pip only)
+terminal-rain-lightning ubuntu:source=terminal_rain (tui rain in terminal | Ubuntu: from GitHub with pipx, re-run to update)
 thefuck (fixes the previous mistyped command)
 python-pip             ubuntu:apt=python3-pip (Python packages)
 github-cli             ubuntu:apt=gh (github client for terminal)
@@ -178,4 +177,4 @@ sddm (login screen, the old one before the Dux greeter)
 - qml6-module-qtqml-models arch:pacman=qt6-declarative (for the theme | Arch: part of qt6-declarative)
 - qt6-svg              ubuntu:apt=qt6-svg-plugins (for the theme)
 usbutils (lsusb: model names of USB devices, e.g. the fingerprint reader)
-arronax                ubuntu:skip (for creating .desktop files | Ubuntu: not packaged)
+arronax                ubuntu:skip (for creating .desktop files | Ubuntu: its PPA stops at 22.10, use `desk`)

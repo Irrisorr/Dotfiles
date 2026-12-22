@@ -148,14 +148,16 @@ fish_quote() {
 #   sqlite                 ubuntu:apt=sqlite3
 #   zen-browser-bin        ubuntu:flatpak=app.zen_browser.zen
 #   clipse                 ubuntu:source=clipse
-#   logmein-hamachi        ubuntu:skip        no equivalent, don't try
+#   anyrun                 ubuntu:skip        no equivalent, don't try
 #
 # backend ∈ apt | aur | pacman | flatpak | snap | url | ppa | source | skip
 #   apt/aur/pacman  → "native", the distro's own package manager
 #   url             → download a .deb/.pkg.tar.zst and install it natively
 #   ppa             → a modifier, not a method: adds the repo, then installs
 #                     normally. Pair it with apt= when the name also differs:
-#                       dux-shell  ubuntu:ppa=duxlabs/dms ubuntu:apt=dms
+#                       dux-greeter-bin  ubuntu:ppa=duxlabs/dux-repo ubuntu:apt=dux-greeter
+#                     Repeat it when the package's dependencies live in a
+#                     second PPA (dux-shell).
 #   source          → escape hatch for the rare package that needs real logic;
 #                     runs install_source_<value> from install/sources.sh
 #
@@ -201,7 +203,8 @@ load_package_index() {
 
 # resolve_package <canonical> → "<backend>␟<value>␟<repo>␟<bin>"  (␟ = \x1f)
 #   backend ∈ native | flatpak | snap | url | source | skip
-#   repo is empty unless a ppa= token asked for one; bin is empty unless a bin=
+#   repo is empty unless ppa= tokens asked for some (joined with commas, in
+#   order); bin is empty unless a bin=
 #   token named the command a flatpak should be callable as (default: the
 #   canonical name minus "-bin", see install_packages).
 #   Fields are split on \x1f, not tab: tab is IFS whitespace, so `read` would
@@ -224,7 +227,7 @@ resolve_package() {
     [ "$backend" = "$value" ] && value="$name"   # bare "ubuntu:skip", no =value
 
     case "$backend" in
-      ppa | repo) repo="$value"; continue ;;
+      ppa | repo) repo+="${repo:+,}$value"; continue ;;
       bin) bin="$value"; continue ;;
       apt | aur | pacman) backend="native" ;;
     esac
@@ -593,12 +596,12 @@ start_package_installation() {
 install_packages() {
   local -a native=() flat=() snaps=() urls=() src=() skipped=()
   local -A repos=() flat_bin=()
-  local name repo backend value bin
+  local name repo value_repo backend value bin
   _detect_pkg_mgr   # yay may have been installed earlier in this run
 
   for name in "$@"; do
     IFS=$'\x1f' read -r backend value repo bin < <(resolve_package "$name")
-    [ -n "$repo" ] && repos["$repo"]=1
+    for value_repo in ${repo//,/ }; do repos["$value_repo"]=1; done
     # A flatpak gets a shim named like the native command; the canonical name
     # minus "-bin" is right for all but a few (bin=code for VS Code).
     [ "$backend" = flatpak ] && flat_bin["$value"]="${bin:-${name%-bin}}"

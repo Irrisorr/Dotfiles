@@ -355,14 +355,14 @@ neovim
 sqlite                 ubuntu:apt=sqlite3 (needs for sync private dotfiles)
 zen-browser-bin        ubuntu:source=zen (based on firefox | Ubuntu: upstream tarball, updates itself)
 niri                   ubuntu:ppa=duxlabs/dux-repo (the compositor itself)
-dux-shell              ubuntu:ppa=duxlabs/dms ubuntu:apt=dms (panel bar)
+dux-shell              ubuntu:ppa=duxlabs/dux-repo ubuntu:ppa=duxlabs/dms ubuntu:apt=dms (panel bar)
 clipse                 ubuntu:source=clipse (clipboard tui manager | Ubuntu: release binary, re-run to update)
-logmein-hamachi        ubuntu:skip (VPN service | Ubuntu: .deb at vpn.net, unversioned URL)
+anyrun                 ubuntu:skip (app launcher with plugins | Ubuntu: source only)
 ```
 
 `neovim` has the same name everywhere; `sqlite` is renamed on Ubuntu; Zen is
 upstream's tarball (`install_source_zen`); niri and dms come from a PPA (dms under another name as well);
-clipse is built by `install_source_clipse`; hamachi is not installed on Ubuntu.
+clipse is built by `install_source_clipse`; anyrun is not installed on Ubuntu.
 Everything after the name that is not in `(...)` is read as a tail token, so
 notes always go inside the parentheses.
 
@@ -380,7 +380,10 @@ notes always go inside the parentheses.
     (`--classic`), for IDEs and other tools that need the host
   * `url=<link>` — a `.deb` / `.pkg.tar.zst` installed with the native manager
   * `ppa=<owner/repo>` — a **modifier**, not a method: adds the repo, then the
-    package installs natively. Pair it with `apt=` when the name differs too
+    package installs natively. Pair it with `apt=` when the name differs too.
+    Repeat it when dependencies live in a second PPA: `dms` is in
+    `duxlabs/dms`, its runtime in `duxlabs/dux-repo`. `resolve_package` joins
+    them with commas, `install_packages` adds each once
   * `source=<name>` — the escape hatch for anything needing a clone, a build or
     a vendor repo: runs `install_source_<name>` from `install/system/sources.sh`.
     Helpers there: `_deb_install <name> <url>` (a vendor `.deb` through apt, so
