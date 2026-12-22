@@ -671,19 +671,21 @@ It reuses the package engine: `load_package_index` reads `packages.txt`, a
 `watch.txt` line with a tail overrides that entry in `_PKG_SPEC`, and
 `resolve_package` gives this distro's name (native / flatpak / skip). `pw_check
 [local]` writes the report and `updates.tsv` to `~/.local/state/pkgwatch/`, in
-the format of `picker.sh`: a `P` row per listed package with something new, `D`
-rows for its updated direct dependencies, `N` rows for what an upgrade would
-newly install (Ubuntu). Exit 0 = updates, 1 = none, 2 = couldn't check
+the format of `picker.sh`: a `P` row per listed package with an update and `N`
+rows for what that update pulls in (`_pw_brings`: `pacman -Sp` on
+checkupdates' copy, `apt-get -s`). Exit 0 = updates, 1 = none, 2 = couldn't check
 (`checkupdates` exits 1 offline). `local` doesn't download: pacman's sync dbs
 are copied into checkupdates' copy where newer (`cp -u`), then `checkupdates -n`.
 
 The pickers work like `install/fzf_picker.sh`: `_pw_fzf` runs fzf over
 `<dir>/data.tsv`, and fzf calls `picker.sh --render/--toggle/--all/--preview`
-on every key press, which keep the ticks in `<dir>/checked` and only read those
-two files (no `common.sh`). `pw_pick_upgrade` → `pw_upgrade` turns the ticked
-rows into one `apt-get install --only-upgrade` / `yay -Sy --needed` (Arch, only
-some ticked, after a confirm) / `pkg_upgrade -i` (Arch, all ticked) plus
-`flatpak update`.
+on every key press, which keep the ticks in `<dir>/checked` and only read the
+files in `<dir>` (no `common.sh`). On Arch `_pwp_breaks` dry-runs the ticked
+packages after each tick (`breaks`) and all of them once at the start (`hints`,
+the warning before ticking). `pw_pick_upgrade` → `pw_upgrade` upgrades only the
+ticked packages: `_pw_resolve` asks about conflicts (exit 3 = back to the list),
+then `pacman -Sy --needed` + `yay -S --needed` for the AUR, or `apt-get install
+--only-upgrade`, plus `flatpak update`.
 
 The units (`pw_units_link` links them, `pw_enable` / `pw_disable timer|path|ask`
 are what the installer step and the menu call):

@@ -5,19 +5,19 @@
 # Menu guard: systemctl
 
 configure_pkgwatch_steps=(
-  "Tools (checkupdates, pactree, notify-send, gdbus)|_pkgwatch_tools"
+  "Tools (checkupdates, notify-send, gdbus)|_pkgwatch_tools"
   "Check after login and every 6 h (pkgwatch.timer)|_pkgwatch_timer|systemctl"
   "Check again after package syncs, installs and upgrades (pkgwatch.path)|_pkgwatch_path|systemctl"
   "Ask to watch packages installed by hand|_pkgwatch_ask|systemctl|optional"
 )
 
-# About: Update checks for the packages in scripts/functions/pkgwatch/watch.txt and their dependencies, with a notification.
+# About: Update checks for the packages in scripts/functions/pkgwatch/watch.txt, with a notification.
 configure_pkgwatch() {
   print_styled_message "Configuring pkgwatch"
   run_substeps "${configure_pkgwatch_steps[@]}"
 }
 
-# About: pacman-contrib (checkupdates, pactree) on Arch, notify-send and gdbus on both.
+# About: pacman-contrib (checkupdates) on Arch, notify-send and gdbus on both.
 _pkgwatch_tools() {
   local -a pkgs=()
   if is_arch; then

@@ -1,7 +1,7 @@
 #!/bin/bash
 #
-# pkgwatch: updates for the packages in watch.txt (next to this file) and for
-# their direct dependencies. Nothing is upgraded without you.
+# pkgwatch: updates for the packages in watch.txt (next to this file), not for
+# their dependencies. Nothing is upgraded without you.
 #
 # Runs on its own through systemd/user (pw_units_link):
 #   pkgwatch.timer  after login and every 6 h       → pkgwatch@timer.service
@@ -14,13 +14,15 @@
 . "$HOME/Dotfiles/scripts/lib/common.sh"
 
 PW_DIR="$FUNCTIONS_DIR/pkgwatch"
+. "$PW_DIR/picker.sh"
 # Personal, so out of git; made from watch.example.txt when missing.
 PW_LIST="$PW_DIR/watch.txt"
 PW_STATE="${XDG_STATE_HOME:-$HOME/.local/state}/pkgwatch"
 PW_REPORT="$PW_STATE/report"
 # The last check in picker.sh's format (see there): one P row per listed
-# package with something new, D/N rows for its dependencies.
+# package with an update, N rows for what that update can't do without.
 PW_DATA="$PW_STATE/updates.tsv"
+PW_REPO="$PW_STATE/repo"
 # Names installed by hand since the last look, waiting for an answer.
 PW_NEW="$PW_STATE/new"
 PW_UNITS=(pkgwatch@.service pkgwatch-popup@.service pkgwatch.timer pkgwatch.path)
@@ -100,21 +102,15 @@ _pw_source() {
   else echo "apt"; fi
 }
 
-# Direct dependencies only: the whole tree puts glibc and the toolchain under
-# every package, which hides what belongs to it.
-_pw_deps() {
+# "pkg version" for each package an upgrade of $1 brings along: new ones, and
+# installed ones its new version needs newer.
+_pw_brings() {
   if is_arch; then
-    pactree -l -u -d1 "$1" 2>/dev/null | tail -n +2
+    [ "$(_pw_source "$1")" = AUR ] || _pwp_brings "$1"
   else
-    apt-cache depends --installed "$1" 2>/dev/null |
-      awk '$1 ~ /^\|?(Pre)?Depends:$/ && $2 !~ /^</ { print $2 }' | sort -u
+    apt-get -s install --only-upgrade "$1" 2>/dev/null |
+      awk -v p="$1" '/^Inst / && $2 != p { v = $3 ~ /^\[/ ? $4 : $3; print $2, substr(v, 2) }'
   fi
-}
-
-# Ubuntu: packages an upgrade of $1 would install that aren't there yet.
-_pw_new_deps() {
-  is_debian || return 0
-  apt-get -s install --only-upgrade "$1" 2>/dev/null | awk '/^Inst / && $3 !~ /^\[/ { print $2, substr($3, 2) }'
 }
 
 # The package really installed for a listed name, or nothing. Updates come
@@ -129,7 +125,7 @@ _pw_row() { local IFS=$'\t'; printf '%s\n' "$*"; }
 # pw_check [local] — writes the report and PW_DATA; exit 0 when there's
 # something to upgrade, 1 when not, 2 on an error.
 pw_check() {
-  local name backend value repo bin real dep dver rows report n total=0
+  local name backend value repo bin real dep dver rows n total=0
   declare -gA _PW_OLD=() _PW_NEW=() _PW_SRC=() _PW_FP=()
   pw_load || return 2
   mkdir -p "$PW_STATE"
@@ -141,6 +137,7 @@ pw_check() {
     _unsupported_distro; return 2
   fi
   _pw_updates_flatpak
+  for name in "${!_PW_NEW[@]}"; do [[ ${_PW_SRC[$name]} == pacman* ]] && echo "$name"; done >"$PW_REPO"
 
   : >"$PW_REPORT.tmp"; : >"$PW_DATA.tmp"
   for name in "${_PW_NAMES[@]}"; do
@@ -149,31 +146,16 @@ pw_check() {
       native)
         real=$(_pw_real "$value")
         [ -n "$real" ] || { echo "$name: not installed" >>"$PW_REPORT.tmp"; continue; }
-        rows="" report="" n=0
-        while read -r dep; do
-          [ -n "${_PW_NEW[$dep]}" ] || continue
-          rows+=$(_pw_row D "D:$name:$dep" "$name" "$dep" "$dep" "${_PW_OLD[$dep]}" "${_PW_NEW[$dep]}" native "$(_pw_source "$dep")" 0 "")$'\n'
-          report+="  └ $dep ${_PW_OLD[$dep]} → ${_PW_NEW[$dep]}"$'\n'
+        [ -n "${_PW_NEW[$real]}" ] || continue
+        rows="" n=0
+        while read -r dep dver; do
+          [ -n "$dep" ] || continue
+          rows+=$(_pw_row N "N:$name:$dep" "$name" "$dep" "$dep" "${_PW_OLD[$dep]}" "$dver" native "$(_pw_source "$dep")" 0 "")$'\n'
           n=$((n + 1))
-        done < <(_pw_deps "$real")
-        if [ -n "${_PW_NEW[$real]}" ]; then
-          while read -r dep dver; do
-            [ -n "$dep" ] || continue
-            rows+=$(_pw_row N "N:$name:$dep" "$name" "$dep" "$dep" "" "$dver" native "" 0 "")$'\n'
-            report+="  + $dep (new)"$'\n'
-            n=$((n + 1))
-          done < <(_pw_new_deps "$real")
-          _pw_row P "P:$name" "" "$name" "$real" "${_PW_OLD[$real]}" "${_PW_NEW[$real]}" native "$(_pw_source "$real")" "$n" "" >>"$PW_DATA.tmp"
-          echo "$name ${_PW_OLD[$real]} → ${_PW_NEW[$real]}" >>"$PW_REPORT.tmp"
-        elif [ $n -gt 0 ]; then
-          _pw_row P "P:$name" "" "$name" "" "up to date" "" native "$(_pw_source "$real")" "$n" \
-            "Up to date itself; ticking it upgrades its dependencies" >>"$PW_DATA.tmp"
-          echo "$name (up to date)" >>"$PW_REPORT.tmp"
-        else
-          continue
-        fi
+        done < <(_pw_brings "$real")
+        _pw_row P "P:$name" "" "$name" "$real" "${_PW_OLD[$real]}" "${_PW_NEW[$real]}" native "$(_pw_source "$real")" "$n" "" >>"$PW_DATA.tmp"
+        echo "$name ${_PW_OLD[$real]} → ${_PW_NEW[$real]}" >>"$PW_REPORT.tmp"
         printf '%s' "$rows" >>"$PW_DATA.tmp"
-        printf '%s' "$report" >>"$PW_REPORT.tmp"
         total=$((total + 1))
         ;;
       flatpak)
@@ -189,11 +171,11 @@ pw_check() {
     esac
   done
   if [ ${#_PW_NAMES[@]} -eq 0 ]; then
-    echo "The list is empty: Edit the list (watch.txt)" >"$PW_REPORT.tmp"
-  elif [ $total -eq 0 ]; then
-    echo "No updates for the ${#_PW_NAMES[@]} listed packages or their dependencies" >>"$PW_REPORT.tmp"
+    echo "The list is empty: Edit the list (watch.txt)" >"$PW_REPORT"
+  else
+    { echo "Watched: ${#_PW_NAMES[@]} · waiting for an update: $total"; cat "$PW_REPORT.tmp"; } >"$PW_REPORT"
   fi
-  mv "$PW_REPORT.tmp" "$PW_REPORT"
+  rm -f "$PW_REPORT.tmp"
   mv "$PW_DATA.tmp" "$PW_DATA"
   [ $total -gt 0 ]
 }
@@ -245,7 +227,7 @@ pw_service() {
     rm -f "$PW_STATE/notified"
     return 0
   fi
-  cur=$(awk -F'\t' '$1 != "N" && $7 != "" { print $2, $7 }' "$PW_DATA" | sort)
+  cur=$(awk -F'\t' '$1 == "P" { print $2, $7 }' "$PW_DATA" | sort)
   if [ "$mode" = changed ] && [ -z "$(comm -23 <(echo "$cur") "$PW_STATE/notified" 2>/dev/null)" ]; then
     return 0
   fi
@@ -264,15 +246,13 @@ _pw_term() {
 # (-r), _pw_popup_close closes it. -t 0: it stays until clicked; DMS's 5 s
 # default hides it while the desktop is still starting.
 pw_popup() {
-  local kind=$1 idf="$PW_STATE/popup-$1.id" old title body n deps act
+  local kind=$1 idf="$PW_STATE/popup-$1.id" old title body n act
   local -a actions=()
   case $kind in
     updates)
       [ -s "$PW_DATA" ] || return 0
       n=$(grep -c '^P' "$PW_DATA")
-      # Packages pulled in besides the listed ones.
-      deps=$(awk -F'\t' '$1 == "P" { p[$5] = 1; next } !(($5) in p) { print $5 }' "$PW_DATA" | sort -u | grep -c .)
-      title="Updates: $n$([ "$deps" -gt 0 ] && echo " (+$deps dependencies)")"
+      title="Updates: $n of $(pw_watched | grep -c .) watched packages"
       body=$(awk -F'\t' '$1 == "P" { print $4 }' "$PW_DATA" | paste -sd, | sed 's/,/, /g')
       actions=(-A open=Open)
       ;;
@@ -407,13 +387,12 @@ pw_watched() {
 # ─── Pickers ──────────────────────────────────────────────────────────────────
 
 # _pw_fzf <dir> <label> <Enter does> — picker.sh over <dir>/data.tsv; fills
-# <dir>/checked, with the row under the cursor when nothing is ticked. Exit 1
-# on Esc. Without fzf >= 0.59, gum with one line per package.
+# <dir>/checked (kept from before: the caller empties it), with the row under
+# the cursor when nothing is ticked. Exit 1 on Esc. Without fzf >= 0.59, gum with one line per package.
 _pw_fzf() {
   local dir=$1 label=$2 verb=$3 picked key cmd
   local -a pick=(bash "$PW_DIR/picker.sh") names=()
   export PWP_DIR=$dir
-  : >"$dir/checked"
   if ! fzf_ready; then
     mapfile -t names < <(awk -F'\t' '$1 == "P" { print $4 }' "$dir/data.tsv")
     mapfile -t names < <(gum choose --no-limit --header "$label (Space: tick, Enter: $verb)" "${names[@]}" </dev/tty)
@@ -424,7 +403,7 @@ _pw_fzf() {
   cmd=$(printf '%q ' "${pick[@]}")
   fzf_base_opts "$label" "$(fzf_keys "j/k ↑↓" move Space tick Ctrl-A "tick all" "/ Ctrl-F" search)
 $(fzf_keys Enter "$verb" Esc back Ctrl-/ "hide preview")
-"$'\e[32m'"[x]"$'\e[0m'" ticked   [+N] dependencies (unfold when ticked)   "$'\e[33m'"+"$'\e[0m'" new, comes with it"
+"$'\e[32m'"[x]"$'\e[0m'" ticked   [+N] comes with it, required   "$'\e[33m'"⚠"$'\e[0m'" would break something"
   picked=$("${pick[@]}" --render | SHELL=/bin/bash fzf "${FZF_OPTS[@]}" \
     --header="$("${pick[@]}" --header)" \
     --preview="$cmd --preview {1}" \
@@ -444,56 +423,128 @@ pw_pick_upgrade() {
   local dir="$PW_STATE/pick"
   [ -s "$PW_DATA" ] || return 0
   mkdir -p "$dir" && cp "$PW_DATA" "$dir/data.tsv"
-  _pw_fzf "$dir" "Updates — $(date -r "$PW_DATA" '+%d.%m %H:%M')" upgrade || return 0
-  pw_upgrade "$dir"
+  cp "$PW_REPO" "$dir/repo" 2>/dev/null || : >"$dir/repo"
+  : >"$dir/checked"; : >"$dir/breaks"
+  PWP_DIR=$dir _pwp_dry_run all hints
+  while _pw_fzf "$dir" "Updates: $(grep -c '^P' "$PW_DATA") of $(pw_watched | grep -c .) watched — $(date -r "$PW_DATA" '+%d.%m %H:%M')" upgrade; do
+    pw_upgrade "$dir"
+    [ $? -eq 3 ] || return 0
+  done
 }
 
-# pw_upgrade <picker dir> — the ticked rows: a package's own update and the
-# dependency updates left ticked under it (N rows come with their parent).
-# Arch: every row ticked → the whole system (-Syu). Only some → pacman -Sy and
-# those packages: a partial upgrade, which Arch doesn't support (a new library
-# under dependents that stay old), so it asks first.
+# _pw_together <pkg>... — the set plus every package that has to move with it,
+# one per line. Exit 1 when something without an update in the repos holds one
+# back (an AUR package, one dropped from the repos, IgnorePkg).
+_pw_together() {
+  local i pkg partner dep new
+  local -A set=()
+  for pkg in "$@"; do set[$pkg]=1; done
+  for ((i = 0; i < 25; i++)); do
+    new=0
+    while IFS=$'\t' read -r pkg partner dep; do
+      [ -n "${set[$partner]}" ] && return 1
+      [ "$dep" != conflict ] && grep -qxF -- "$partner" "$PWP_DIR/repo" || return 1
+      set[$partner]=1 new=1
+    done < <(_pwp_breaks "${!set[@]}" | sort -u -t$'\t' -k2,2)
+    [ $new -eq 1 ] || { printf '%s\n' "${!set[@]}" | sort; return 0; }
+  done
+  return 1
+}
+
+# _pw_without <pkg>... — the set less what is in conflict, one per line. A
+# conflict of something a package pulls in takes out that package.
+_pw_without() {
+  local pkg out
+  local -A set=() bad=()
+  for pkg in "$@"; do set[$pkg]=1; done
+  while [ ${#set[@]} -gt 0 ]; do
+    out=$(_pwp_breaks "${!set[@]}" | cut -f1 | sort -u)
+    [ -n "$out" ] || break
+    bad=()
+    for pkg in $out; do [ -n "${set[$pkg]}" ] && bad[$pkg]=1; done
+    if [ ${#bad[@]} -eq 0 ]; then
+      for pkg in "${!set[@]}"; do [ -n "$(_pwp_breaks "$pkg")" ] && bad[$pkg]=1; done
+    fi
+    [ ${#bad[@]} -gt 0 ] || return 1
+    for pkg in "${!bad[@]}"; do unset "set[$pkg]"; done
+  done
+  printf '%s\n' "${!set[@]}" | grep . | sort
+}
+
+# _pw_resolve — conflicts in PW_SET (repo packages to upgrade): shows them and
+# changes the set as asked. Exit 1: back to the list.
+_pw_resolve() {
+  local breaks more less added act
+  local -a items=()
+  breaks=$(_pwp_breaks "${PW_SET[@]}")
+  [ -n "$breaks" ] || return 0
+  if more=$(_pw_together "${PW_SET[@]}"); then
+    mapfile -t more <<<"$more"
+    added=$(comm -13 <(printf '%s\n' "${PW_SET[@]}" | sort) <(printf '%s\n' "${more[@]}") | paste -sd' ')
+    items+=("Add what has to go with them: $added")
+  fi
+  if less=$(_pw_without "${PW_SET[@]}"); then
+    mapfile -t less < <(grep . <<<"$less")
+    items+=("Leave out what conflicts: upgrade ${#less[@]} of ${#PW_SET[@]}")
+  fi
+  items+=("Back to the list")
+  act=$(gum choose --header "These can't be upgraded as ticked:
+$(awk -F'\t' '{ print "  ⚠ " $1 ($2 == "-" ? ": " $3 : $3 == "conflict" ? ": conflicts with " $2 : ": " $2 " needs " $3) }' <<<"$breaks")" "${items[@]}" </dev/tty) || return 1
+  case $act in
+    Add*)
+      PW_SET=("${more[@]}") ;;
+    Leave*)
+      echo ":: Left out: $(comm -23 <(printf '%s\n' "${PW_SET[@]}" | sort) <(printf '%s\n' "${less[@]}") | paste -sd' ')"
+      PW_SET=("${less[@]}") ;;
+    *) return 1 ;;
+  esac
+}
+
+# pw_upgrade <picker dir> — the ticked packages and nothing else; the package
+# manager adds only what their new versions require. Exit 3: back to the list.
+# On Arch the repo packages go through pacman, not yay, which would mark what
+# _pw_resolve adds as installed by hand.
 pw_upgrade() {
-  local dir=$1 all
-  local -a native=() fp=()
+  local dir=$1 extra
+  local -a native=() fp=() aurs=()
+  local -a PW_SET=()
   mapfile -t native < <(awk -F'\t' -v f="$dir/checked" 'BEGIN { while ((getline l < f) > 0) c[l] = 1 }
     $8 == "native" && ($2 in c) && $5 != "" && !s[$5]++ { print $5 }' "$dir/data.tsv")
   mapfile -t fp < <(awk -F'\t' -v f="$dir/checked" 'BEGIN { while ((getline l < f) > 0) c[l] = 1 }
     $8 == "flatpak" && ($2 in c) { print $5 }' "$dir/data.tsv")
   [ $((${#native[@]} + ${#fp[@]})) -gt 0 ] || { echo ":: Nothing ticked has an update of its own"; return 0; }
-  awk -F'\t' -v f="$dir/checked" 'BEGIN { while ((getline l < f) > 0) c[l] = 1 }
-    $1 != "N" && !($2 in c) { exit 1 }' "$dir/data.tsv" && all=1
 
   if is_arch; then
-    if [ -n "$all" ]; then
-      pkg_upgrade -i
-    else
-      gum confirm "Partial upgrade: only $(echo "${native[@]}" "${fp[@]}"). Arch doesn't support it — a package left old may break against a new library. Run the full upgrade (everything ticked) soon after. Go on?" </dev/tty || return 0
-      if [ ${#native[@]} -gt 0 ]; then
-        if _arch_uses_yay; then yay -Sy --needed "${native[@]}"; else sudo pacman -Sy --needed "${native[@]}"; fi || return 2
-      fi
-      [ ${#fp[@]} -gt 0 ] && { flatpak update "${fp[@]}" || return 2; }
-    fi
+    mapfile -t PW_SET < <(_pwp_pkgs ticked)
+    mapfile -t aurs < <(printf '%s\n' "${native[@]}" | grep -vxF -f <(printf '%s\n' "${PW_SET[@]}" | grep .) | grep .)
+    _pw_resolve || return 3
+    [ $((${#PW_SET[@]} + ${#aurs[@]} + ${#fp[@]})) -gt 0 ] || { echo ":: Nothing left to upgrade"; return 0; }
+    extra=$([ ${#PW_SET[@]} -eq 0 ] || _pwp_brings "${PW_SET[@]}" | cut -d' ' -f1 | paste -sd' ')
+    gum confirm "Upgrade only: $(echo "${PW_SET[@]}" "${aurs[@]}" "${fp[@]}")${extra:+
+Required with them: $extra}
+
+No declared conflicts, but the rest of the system stays old. If something doesn't start afterwards (a missing library), a full upgrade fixes it." </dev/tty || return 3
+    [ ${#PW_SET[@]} -eq 0 ] || sudo pacman -Sy --needed "${PW_SET[@]}" || return 2
+    [ ${#aurs[@]} -eq 0 ] || yay -S --needed "${aurs[@]}" || return 2
   elif is_debian; then
     [ ${#native[@]} -gt 0 ] && { sudo apt-get update && sudo apt-get install --only-upgrade "${native[@]}" || return 2; }
-    [ ${#fp[@]} -gt 0 ] && { flatpak update "${fp[@]}" || return 2; }
   fi
+  [ ${#fp[@]} -eq 0 ] || flatpak update "${fp[@]}" || return 2
   gum spin --title "Checking again..." -- bash "$PW_DIR/pkgwatch.sh" pw_check local
 }
 
 # The names waiting in PW_NEW; Enter adds the ticked ones to watch.txt. The
 # rest are dropped either way (Esc too), so they aren't asked about again.
 pw_pick_new() {
-  local dir="$PW_STATE/pick-new" n ver deps
+  local dir="$PW_STATE/pick-new" n ver
   [ -s "$PW_NEW" ] || { echo ":: No new packages to look at"; return 0; }
   mkdir -p "$dir"
   while read -r n; do
     if is_arch; then ver=$(pacman -Q "$n" 2>/dev/null | cut -d' ' -f2)
     else ver=$(dpkg-query -W -f='${Version}' "$n" 2>/dev/null); fi
-    deps=$(_pw_deps "$n" | paste -sd, | sed 's/,/, /g')
-    _pw_row P "P:$n" "" "$n" "$n" "$ver" "" native "" 0 \
-      "${deps:+Its direct dependencies are checked with it: $deps}"
+    _pw_row P "P:$n" "" "$n" "$n" "$ver" "" native "" 0 ""
   done <"$PW_NEW" >"$dir/data.tsv"
+  : >"$dir/checked"
   if _pw_fzf "$dir" "New packages — watch for updates" watch; then
     pw_watch_add $(sed -n 's/^P://p' "$dir/checked")
   fi

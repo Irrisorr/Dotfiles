@@ -1,4 +1,4 @@
-# Packages pkgwatch checks for updates, with what they depend on.
+# Packages pkgwatch checks for updates (only these, not their dependencies).
 # pkgwatch copies this file to watch.txt (kept out of git, copy it between
 # machines yourself) on first use; edit that one. One per line, the Arch name. Ubuntu uses packages.txt's override
 # for that name (ubuntu:apt=..., ubuntu:flatpak=..., ubuntu:skip); write a tail
