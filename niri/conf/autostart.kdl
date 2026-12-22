@@ -17,6 +17,11 @@ spawn-sh-at-startup "~/Dotfiles/scripts/wrappers/polkit-agent.sh mate"
 // Starts DankShell
 spawn-at-startup "dms" "run"
 
+// Moves browser / ide to the fallback monitor (the commented open-on-output in
+// workspaces.kdl) when the main one isn't connected. Temporary, until niri does
+// it itself: README, "Workspace"
+spawn-sh-at-startup "~/Dotfiles/scripts/wrappers/niri-workspaces.sh"
+
 // Wallpaper swaybg
 // spawn-sh-at-startup "swaybg -i ~/Dotfiles/wallpaper/snow_leopard_wallpaper.png -m fill"
 

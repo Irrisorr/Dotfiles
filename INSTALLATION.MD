@@ -493,6 +493,9 @@ resolves the path through `lib/paths.sh`:
   other one)
 * `xdg-portals.sh <portal>...` — restarts the xdg-desktop-portal stack (Hyprland
   only; under niri the portals are systemd user units)
+* `niri-workspaces.sh` — not a launcher: stays running and moves named niri
+  workspaces to their fallback monitor when the connected monitors change
+  (`niri msg event-stream`, needs `jq`). Temporary, see "Workspace" in the README
 
 Wrappers source **`paths.sh` only, never `common.sh`**, so the gum bootstrap can
 never run during compositor startup, and they exit 0 when nothing is installed

@@ -147,6 +147,12 @@ The generated files inside Dotfiles change with every wallpaper, so they are in 
 
 - There is 4 named workspaces: **_media**, **browser**, **ide** and **notes**
 - They r opened on my specific monitor, so u had to change the name of monitor to urs (at `open-on-output "<here ur monitor name>"`)
+- **browser** and **ide** have a fallback monitor: the commented `// open-on-output` under the active one. `scripts/wrappers/niri-workspaces.sh` (started from `autostart.kdl`) puts them on the first monitor of the two that is connected — at login and whenever a monitor is plugged in or out, no reboot. At home that's DP-3, at work (only HDMI) HDMI-A-1. A workspace moved by hand stays there until the monitors change
+    - The script is temporary: niri after 26.04 takes several `open-on-output` lines and does this itself. To switch over, once `niri --version` is newer than 26.04:
+        1. in `workspaces.kdl` write both monitors as normal lines, best first. Use the names from `niri msg outputs`, not `HDMI-A-1`: different monitors on the same port confuse it ([niri-wm/niri#4770](https://github.com/niri-wm/niri/issues/4770))
+        2. `niri validate` — must say `config is valid`
+        3. delete the script's line in `autostart.kdl` and `scripts/wrappers/niri-workspaces.sh`, log in again
+    - Off for this session only: `pkill -f niri-workspaces.sh`
 - Workspaces are sorted **alphabetically**, so i had to add `_` in **_media** if i wanted this worspace to be the first
 
 ### Window/Layer rules (`niri/conf/rules.kdl`)
