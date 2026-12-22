@@ -50,10 +50,10 @@ pw_load() {
 
 # "name old -> new" lines into _PW_OLD / _PW_NEW.
 _pw_read_updates() {
-  local n old _ new
-  # yay adds a tail after the version ("[11d6h]": out of date on the AUR).
-  while read -r n old _ new _; do
-    [ -n "$new" ] && { _PW_OLD["$n"]=$old; _PW_NEW["$n"]=$new; }
+  local n old _ new tail
+  # yay adds a tail after the version ("[11d6h]": its age on the AUR).
+  while read -r n old _ new tail; do
+    [ -n "$new" ] && [[ $tail != *ignored* ]] && { _PW_OLD["$n"]=$old; _PW_NEW["$n"]=$new; }
   done
 }
 
@@ -125,7 +125,8 @@ _pw_row() { local IFS=$'\t'; printf '%s\n' "$*"; }
 # pw_check [local] — writes the report and PW_DATA; exit 0 when there's
 # something to upgrade, 1 when not, 2 on an error.
 pw_check() {
-  local name backend value repo bin real dep dver rows n total=0
+  local name backend value repo bin real dep dver rows n total=0 others=0
+  local -A mine=()
   declare -gA _PW_OLD=() _PW_NEW=() _PW_SRC=() _PW_FP=()
   pw_load || return 2
   mkdir -p "$PW_STATE"
@@ -146,6 +147,7 @@ pw_check() {
       native)
         real=$(_pw_real "$value")
         [ -n "$real" ] || { echo "$name: not installed" >>"$PW_REPORT.tmp"; continue; }
+        mine[$real]=1
         [ -n "${_PW_NEW[$real]}" ] || continue
         rows="" n=0
         while read -r dep dver; do
@@ -159,6 +161,7 @@ pw_check() {
         total=$((total + 1))
         ;;
       flatpak)
+        mine[$value]=1
         flatpak info "$value" &>/dev/null || { echo "$name: not installed (flatpak $value)" >>"$PW_REPORT.tmp"; continue; }
         [ -n "${_PW_FP[$value]}" ] || continue
         _pw_row P "P:$name" "" "$name" "$value" "$(flatpak info "$value" 2>/dev/null | awk -F': ' '/^ *Version:/ { print $2 }')" \
@@ -170,11 +173,14 @@ pw_check() {
       *) echo "$name: $backend install, not checked" >>"$PW_REPORT.tmp" ;;
     esac
   done
-  if [ ${#_PW_NAMES[@]} -eq 0 ]; then
-    echo "The list is empty: Edit the list (watch.txt)" >"$PW_REPORT"
-  else
-    { echo "Watched: ${#_PW_NAMES[@]} · waiting for an update: $total"; cat "$PW_REPORT.tmp"; } >"$PW_REPORT"
-  fi
+  # The rest of the system: how much a full upgrade would bring.
+  for name in "${!_PW_NEW[@]}" "${!_PW_FP[@]}"; do [ -n "${mine[$name]}" ] || others=$((others + 1)); done
+  {
+    if [ ${#_PW_NAMES[@]} -eq 0 ]; then echo "The list is empty: Edit the list (watch.txt)"
+    else echo "Watched: ${#_PW_NAMES[@]} · waiting for an update: $total"; fi
+    echo "Other packages waiting for an update: $others$([ $others -gt 0 ] && echo " (the upgrade command)")"
+    cat "$PW_REPORT.tmp"
+  } >"$PW_REPORT"
   rm -f "$PW_REPORT.tmp"
   mv "$PW_DATA.tmp" "$PW_DATA"
   [ $total -gt 0 ]
