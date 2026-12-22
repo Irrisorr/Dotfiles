@@ -24,7 +24,6 @@
   "padHours12Hour": false,
   "useFahrenheit": false,
   "windSpeedUnit": "kmh",
-  "syncComponentAnimationSpeeds": true,
   "enableRippleEffects": true,
   "wallpaperFillMode": "Stretch",
   "blurredWallpaperLayer": false,
@@ -137,7 +136,7 @@
       "w": 1,
       "h": 1,
       "small": true,
-      "col": 0,
+      "col": 6.5,
       "row": 5
     },
     {
@@ -147,7 +146,7 @@
       "h": 1,
       "small": true,
       "col": 0,
-      "row": 6
+      "row": 5
     }
   ],
   "workspaceNameIcons": {},
@@ -454,19 +453,51 @@
           "trayIconSpacing": 0
         },
         {
-          "id": "memUsage",
+          "id": "sysmon",
           "enabled": true,
-          "minimumWidth": true,
-          "showSwap": false,
-          "showInGb": false
+          "popout": "processes",
+          "metrics": [
+            {
+              "device": "memory",
+              "vals": [
+                "used"
+              ],
+              "graph": false,
+              "on": true
+            }
+          ],
+          "label": "icon",
+          "style": "icon"
         },
         {
-          "id": "cpuTemp",
-          "enabled": true
+          "id": "sysmon",
+          "enabled": true,
+          "popout": "processes",
+          "metrics": [
+            {
+              "device": "cpu",
+              "vals": [
+                "temp"
+              ]
+            }
+          ],
+          "style": "icon",
+          "label": "icon",
+          "overflowPriority": 0
         },
         {
-          "id": "cpuUsage",
-          "enabled": true
+          "id": "sysmon",
+          "enabled": true,
+          "popout": "processes",
+          "metrics": [
+            {
+              "device": "cpu",
+              "vals": [
+                "usage"
+              ]
+            }
+          ],
+          "label": "name"
         },
         {
           "id": "privacyIndicator",
@@ -489,7 +520,8 @@
           "showBatteryPowerCharging": false,
           "showBatteryPowerDischarging": false,
           "batteryStyle": "solid",
-          "showBatteryPercent": true
+          "showBatteryPercent": true,
+          "batteryDirection": "vertical"
         },
         {
           "id": "controlCenterButton",
@@ -562,7 +594,7 @@
       "barInsetPadding": 2,
       "maximizeWidgetIcons": false,
       "maximizeWidgetText": false,
-      "batteryColorMode": "theme"
+      "batteryColorMode": "lowcharging"
     },
     {
       "id": "dot1794020117812",
@@ -629,16 +661,43 @@
           "enabled": true
         },
         {
-          "id": "memUsage",
-          "enabled": true
+          "id": "sysmon",
+          "enabled": true,
+          "popout": "processes",
+          "metrics": [
+            {
+              "device": "memory",
+              "vals": [
+                "used"
+              ]
+            }
+          ]
         },
         {
-          "id": "cpuTemp",
-          "enabled": true
+          "id": "sysmon",
+          "enabled": true,
+          "popout": "processes",
+          "metrics": [
+            {
+              "device": "cpu",
+              "vals": [
+                "temp"
+              ]
+            }
+          ]
         },
         {
-          "id": "cpuUsage",
-          "enabled": true
+          "id": "sysmon",
+          "enabled": true,
+          "popout": "processes",
+          "metrics": [
+            {
+              "device": "cpu",
+              "vals": [
+                "usage"
+              ]
+            }
+          ]
         },
         {
           "id": "privacyIndicator",
@@ -654,7 +713,8 @@
         },
         {
           "id": "battery",
-          "enabled": true
+          "enabled": true,
+          "batteryDirection": "vertical"
         },
         {
           "id": "controlCenterButton",
@@ -774,7 +834,7 @@
     "dms_settings_search",
     "dms_clipboard_search"
   ],
-  "configVersion": 42,
+  "configVersion": 52,
   "lockScreenWidgetInstances": [
     {
       "id": "lock_clock",
@@ -1037,7 +1097,6 @@
   ],
   "radiusStrength": 40,
   "clockFormat": "24h",
-  "animationDuration": 300,
   "dockConfigs": [
     {
       "id": "dock",
@@ -1056,6 +1115,7 @@
       "spacing": 8,
       "itemSpacing": 8,
       "margin": 0,
+      "notch": false,
       "bottomGap": 0,
       "transparency": 1,
       "followInterfaceStyle": true,
@@ -1063,10 +1123,12 @@
       "smartAutoHide": false,
       "useOverlayLayer": false,
       "editOnRightClick": false,
+      "showEditWidgetsInContextMenu": true,
       "showOnFullscreen": false,
       "openOnOverview": false,
       "groupByApp": false,
       "separatePinnedAndRunningApps": false,
+      "showRunningApps": true,
       "restoreSpecialWorkspaceOnClick": false,
       "isolateDisplays": false,
       "indicatorStyle": "circle",
@@ -1338,5 +1400,10 @@
   "greeterFollowLockScreen": false,
   "batteryCriticalAnimation": true,
   "soundLogin": false,
-  "muteSoundsWhenMediaPlaying": false
+  "muteSoundsWhenMediaPlaying": false,
+  "motionDuration": 0,
+  "controlCenterColumns": 8,
+  "screenshotAnnotate": true,
+  "screenshotCursor": false,
+  "lockScreenVideoEnabled": false
 }
